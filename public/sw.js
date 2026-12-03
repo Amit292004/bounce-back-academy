@@ -19,6 +19,6 @@ self.addEventListener('notificationclick', function (event) {
 });
 
 // Basic fetch handler to satisfy PWA requirements
-self.addEventListener('fetch', function (event) {
+self.addEventListener('fetch', function () {
   // We can add caching logic here later
 });

@@ -553,6 +553,30 @@
   background: rgba(239, 68, 68, 0.08);
 }
 
+.userDropdownDelete {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: var(--secondary);
+  font-size: 0.8rem;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.12s ease;
+  box-sizing: border-box;
+}
+
+.userDropdownDelete:hover {
+  background: rgba(239, 68, 68, 0.08);
+  color: #ef4444;
+}
+
 /* ── Mobile Navigation Drawer Backdrop ── */
 .drawerBackdrop {
   position: fixed;
@@ -914,13 +938,17 @@
   letter-spacing: 0.02em;
 }
 
+:global(.light) .drawerPillBadge {
+  color: #047857;
+}
+
 .drawerPillBadgeAccent {
   font-size: 0.62rem;
   font-weight: 700;
   padding: 0.12rem 0.45rem;
   border-radius: 999px;
   background: rgba(249, 115, 22, 0.12);
-  color: #f97316;
+  color: var(--brand-orange-text);
   border: 1px solid rgba(249, 115, 22, 0.25);
   letter-spacing: 0.02em;
 }
@@ -1053,6 +1081,30 @@
 .drawerLogoutBtn:hover {
   background: rgba(239, 68, 68, 0.08);
   border-color: rgba(239, 68, 68, 0.4);
+}
+
+.drawerDeleteBtn {
+  grid-column: span 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  text-decoration: none;
+  background: transparent;
+  color: var(--secondary);
+  border: 1px dashed rgba(239, 68, 68, 0.3);
+  transition: all 0.15s ease;
+  cursor: pointer;
+}
+
+.drawerDeleteBtn:hover {
+  background: rgba(239, 68, 68, 0.08);
+  color: #ef4444;
+  border-color: #ef4444;
 }
 
 .drawerGuestCard {

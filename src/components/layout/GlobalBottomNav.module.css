@@ -55,7 +55,7 @@
 .navTab span {
   font-size: 0.65rem;
   font-weight: 600;
-  font-family: 'Inter', sans-serif;
+  font-family: var(--font-inter), sans-serif;
   letter-spacing: -0.01em;
 }
 

@@ -92,11 +92,11 @@
   --header-border: rgba(0, 0, 0, 0.11);
   --header-shadow: 0 1px 0 rgba(0, 0, 0, 0.06);
   --header-height: 60px;
-  --brand-orange: #ea580c;
-  --brand-orange-text: #c2410c;
-  --brand-orange-hover: #c2410c;
-  --brand-orange-light: rgba(234, 88, 12, 0.1);
-  --brand-orange-border: rgba(234, 88, 12, 0.3);
+  --brand-orange: #c2410c;
+  --brand-orange-text: #9a3412;
+  --brand-orange-hover: #9a3412;
+  --brand-orange-light: rgba(234, 88, 12, 0.14);
+  --brand-orange-border: rgba(194, 65, 12, 0.42);
   --bottom-nav-height: 56px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -543,5 +543,23 @@ select {
 @media (max-width: 768px) {
   .global-mobile-padded {
     padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px) + 12px) !important;
+  }
+}
+
+/* Global keyboard focus indicator */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--brand-orange);
+  outline-offset: 2px;
+}
+
+/* Respect OS-level reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

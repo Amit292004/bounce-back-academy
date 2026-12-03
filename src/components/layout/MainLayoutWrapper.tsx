@@ -11,7 +11,6 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
   const pathname = usePathname();
   const isAdminRoute = pathname?.startsWith('/admin');
   const isAskRoute = pathname === '/ask';
-  const isClassRoute = pathname?.startsWith('/class');
   const isAuthRoute =
     pathname === '/login' ||
     pathname === '/register' ||
@@ -37,7 +36,7 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ sessionId }),
         });
-      } catch (err) {
+      } catch {
         // Silently fail heartbeats
       }
     };
