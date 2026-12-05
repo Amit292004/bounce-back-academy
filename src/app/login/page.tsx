@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { GoogleOAuthProvider, GoogleLogin, CredentialResponse } from '@react-oauth/google';
 import { Eye, EyeOff } from 'lucide-react';
 import AuthLayout from '@/components/auth/AuthLayout';
+import { getSafeRedirectPath } from '@/lib/urlSecurity';
+import { fetchStudentMe, invalidateStudentCache } from '@/lib/clientCache';
 import styles from '@/components/auth/Auth.module.css';
 
 export default function LoginPage() {
@@ -17,12 +19,17 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(true);
 
+  const getRedirectTarget = () => {
+    if (typeof window === 'undefined') return '/';
+    const raw = new URLSearchParams(window.location.search).get('redirect');
+    return getSafeRedirectPath(raw, '/');
+  };
+
   useEffect(() => {
-    fetch('/api/student/me')
-      .then((res) => res.json())
+    fetchStudentMe(true)
       .then((data) => {
         if (data.authenticated) {
-          router.replace('/');
+          router.replace(getRedirectTarget());
         } else {
           setChecking(false);
         }
@@ -43,15 +50,16 @@ export default function LoginPage() {
       if (!res.ok) {
         setError(data.error || 'Google Sign In failed');
       } else {
+        invalidateStudentCache();
         if (data.user?.class && data.user.class !== 'Not Selected') {
           localStorage.setItem('selectedClass', data.user.class);
           document.cookie = `selected_class=${encodeURIComponent(data.user.class)}; path=/; max-age=31536000; SameSite=Lax`;
-          window.dispatchEvent(new Event('profileUpdated'));
         }
+        window.dispatchEvent(new Event('profileUpdated'));
         if (data.needsProfile) {
           router.push('/profile?complete=true');
         } else {
-          router.push('/');
+          router.push(getRedirectTarget());
         }
         router.refresh();
       }
@@ -80,12 +88,13 @@ export default function LoginPage() {
           setError(data.error || 'Invalid email or password');
         }
       } else {
+        invalidateStudentCache();
         if (data.user?.class && data.user.class !== 'Not Selected') {
           localStorage.setItem('selectedClass', data.user.class);
           document.cookie = `selected_class=${encodeURIComponent(data.user.class)}; path=/; max-age=31536000; SameSite=Lax`;
-          window.dispatchEvent(new Event('profileUpdated'));
         }
-        router.push('/');
+        window.dispatchEvent(new Event('profileUpdated'));
+        router.push(getRedirectTarget());
         router.refresh();
       }
     } catch {

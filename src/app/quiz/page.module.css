@@ -804,7 +804,11 @@
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), border-color 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), color 0.14s ease, transform 0.12s ease;
+}
+
+.exitBtn:active {
+  transform: scale(0.97);
 }
 
 .exitBtn:hover {
@@ -898,8 +902,12 @@
   text-align: left;
   outline: none;
   font-size: 0.95rem;
-  transition: all 0.2s ease;
+  transition: background-color 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), border-color 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), transform 0.12s ease;
   width: 100%;
+}
+
+.optionItem:active {
+  transform: scale(0.99);
 }
 
 :global(.light) .optionItem {
@@ -1027,7 +1035,11 @@
   align-items: center;
   gap: 0.5rem;
   box-shadow: var(--shadow-sm);
-  transition: all 0.2s ease;
+  transition: opacity 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), transform 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.actionBtn:active {
+  transform: scale(0.97);
 }
 
 .actionBtn:hover {
@@ -1177,7 +1189,11 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  transition: all 0.2s ease;
+  transition: opacity 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), transform 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.restartBtn:active {
+  transform: scale(0.97);
 }
 
 .restartBtn:hover {
@@ -1194,7 +1210,11 @@
   font-weight: 600;
   font-size: 0.95rem;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), border-color 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), transform 0.12s ease;
+}
+
+.dashboardBtn:active {
+  transform: scale(0.97);
 }
 
 :global(.light) .dashboardBtn {

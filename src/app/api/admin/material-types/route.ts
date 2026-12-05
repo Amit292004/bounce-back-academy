@@ -10,36 +10,18 @@ export async function GET() {
       orderBy: { name: 'asc' }
     });
 
-    // Ensure default ones have the correct short user-friendly names
-    const checkNames = [
-      { code: 'NOTE', name: 'Study Notes' },
-      { code: 'PYQ', name: 'Board PYQ' },
-      { code: 'COURSE', name: 'Full Course' },
-      { code: 'LECTURE', name: 'Lecture' }
-    ];
-
-    let checkChanged = false;
-    for (const cn of checkNames) {
-      const existing = await prisma.materialType.findUnique({
-        where: { code: cn.code }
+    // Seed defaults only once when table is empty (avoid DB writes on every GET)
+    if (types.length === 0) {
+      const defaults = [
+        { code: 'NOTE', name: 'Study Notes' },
+        { code: 'PYQ', name: 'Board PYQ' },
+        { code: 'COURSE', name: 'Full Course' },
+        { code: 'LECTURE', name: 'Lecture' }
+      ];
+      await prisma.materialType.createMany({
+        data: defaults,
+        skipDuplicates: true,
       });
-      if (existing) {
-        if (existing.name !== cn.name) {
-          await prisma.materialType.update({
-            where: { code: cn.code },
-            data: { name: cn.name }
-          });
-          checkChanged = true;
-        }
-      } else {
-        await prisma.materialType.create({
-          data: { name: cn.name, code: cn.code }
-        });
-        checkChanged = true;
-      }
-    }
-
-    if (checkChanged || types.length === 0) {
       types = await prisma.materialType.findMany({
         orderBy: { name: 'asc' }
       });

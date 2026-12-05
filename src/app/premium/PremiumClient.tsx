@@ -11,6 +11,7 @@ import {
 import styles from './page.module.css';
 import { getDriveImageUrl } from '@/lib/driveImage';
 import { logger } from '@/lib/logger';
+import { fetchPublicList } from '@/lib/clientCache';
 import AddToCartButton from '@/components/cart/AddToCartButton';
 
 interface PremiumItem {
@@ -98,10 +99,7 @@ export default function PremiumStorePage() {
 
   const fetchClasses = async () => {
     try {
-      const res = await fetch('/api/admin/courses');
-      if (res.ok) {
-        setCourses(await res.json());
-      }
+      setCourses(await fetchPublicList('/api/admin/courses', 'bb_courses'));
     } catch (err) {
       logger.error('Failed to load courses:', err);
     }
@@ -109,10 +107,7 @@ export default function PremiumStorePage() {
 
   const fetchMaterialTypes = async () => {
     try {
-      const res = await fetch('/api/admin/material-types');
-      if (res.ok) {
-        setMaterialTypes(await res.json());
-      }
+      setMaterialTypes(await fetchPublicList('/api/admin/material-types', 'bb_material_types'));
     } catch (err) {
       logger.error('Failed to load material types:', err);
     }
@@ -134,6 +129,14 @@ export default function PremiumStorePage() {
     if (code === 'COURSE') return '#f59e0b';
     if (code === 'LECTURE') return '#ef4444';
     return 'var(--primary)';
+  };
+
+  const getCoverGradient = (code: string) => {
+    if (code === 'NOTE') return 'linear-gradient(135deg, rgba(249, 115, 22, 0.16) 0%, rgba(234, 88, 12, 0.28) 100%)';
+    if (code === 'PYQ') return 'linear-gradient(135deg, rgba(16, 185, 129, 0.16) 0%, rgba(5, 150, 105, 0.28) 100%)';
+    if (code === 'COURSE') return 'linear-gradient(135deg, rgba(245, 158, 11, 0.16) 0%, rgba(217, 119, 6, 0.28) 100%)';
+    if (code === 'LECTURE') return 'linear-gradient(135deg, rgba(6, 182, 212, 0.16) 0%, rgba(59, 130, 246, 0.28) 100%)';
+    return 'linear-gradient(135deg, rgba(249, 115, 22, 0.14) 0%, rgba(59, 130, 246, 0.22) 100%)';
   };
 
   const fetchPremiumItems = async () => {
@@ -481,45 +484,74 @@ export default function PremiumStorePage() {
           return (
             <div key={item.id} className={styles.productCard}>
               {/* Product Banner */}
-              <div className={styles.imageWrapper}>
-                {(() => {
-                  const imgSrc = getDriveImageUrl(item.imageUrl);
-                  return imgSrc ? (
-                    <img
-                      src={imgSrc}
-                      alt={item.title}
-                      className={styles.cardCoverImg}
-                      onError={(e) => {
-                        const t = e.currentTarget as HTMLImageElement;
-                        t.style.display = 'none';
-                        const sib = t.nextElementSibling as HTMLElement;
-                        if (sib) sib.style.display = 'flex';
+              {(() => {
+                const imgSrc = getDriveImageUrl(item.imageUrl);
+                const discountPct =
+                  item.originalPrice && item.originalPrice > item.price
+                    ? Math.round(((item.originalPrice - item.price) / item.originalPrice) * 100)
+                    : 0;
+                return (
+                  <div className={styles.imageWrapper}>
+                    {imgSrc && (
+                      <img
+                        src={imgSrc}
+                        alt={item.title}
+                        className={styles.cardCoverImg}
+                        onError={(e) => {
+                          const t = e.currentTarget as HTMLImageElement;
+                          t.style.display = 'none';
+                          const sib = t.nextElementSibling as HTMLElement;
+                          if (sib) sib.style.display = 'flex';
+                        }}
+                      />
+                    )}
+                    <div
+                      className={styles.cardCoverPlaceholder}
+                      style={{
+                        display: imgSrc ? 'none' : 'flex',
+                        background: getCoverGradient(item.type),
+                        color: 'var(--foreground)',
                       }}
-                    />
-                  ) : null;
-                })()}
-                <div
-                  className={styles.cardCoverPlaceholder}
-                  style={{ display: item.imageUrl ? 'none' : 'flex' }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: 0.8, marginBottom: '0.25rem' }}>
-                    {item.type === 'NOTE' ? (
-                      <FaBookOpen size={28} />
-                    ) : item.type === 'PYQ' ? (
-                      <FaFileAlt size={28} />
-                    ) : item.type === 'COURSE' ? (
-                      <FaGraduationCap size={28} />
-                    ) : item.type === 'LECTURE' ? (
-                      <FaPlayCircle size={28} />
-                    ) : (
-                      <FaCoins size={28} />
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', color: typeColor, marginBottom: '0.2rem' }}>
+                        {item.type === 'NOTE' ? (
+                          <FaBookOpen size={30} />
+                        ) : item.type === 'PYQ' ? (
+                          <FaFileAlt size={30} />
+                        ) : item.type === 'COURSE' ? (
+                          <FaGraduationCap size={30} />
+                        ) : item.type === 'LECTURE' ? (
+                          <FaPlayCircle size={30} />
+                        ) : (
+                          <FaCoins size={30} />
+                        )}
+                      </div>
+                      <span style={{ fontSize: '0.76rem', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+                        Premium {getTypeLabel(item.type)}
+                      </span>
+                    </div>
+                    {discountPct > 0 && (
+                      <span
+                        style={{
+                          position: 'absolute',
+                          top: '0.6rem',
+                          right: '0.6rem',
+                          padding: '0.22rem 0.55rem',
+                          borderRadius: '999px',
+                          fontSize: '0.68rem',
+                          fontWeight: 800,
+                          letterSpacing: '0.04em',
+                          background: 'rgba(16, 185, 129, 0.92)',
+                          color: '#ffffff',
+                          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.2)',
+                        }}
+                      >
+                        SAVE {discountPct}%
+                      </span>
                     )}
                   </div>
-                  <span style={{ fontSize: '0.72rem', fontWeight: 600, opacity: 0.75 }}>
-                    Premium {getTypeLabel(item.type)}
-                  </span>
-                </div>
-              </div>
+                );
+              })()}
 
               <div className={styles.cardTop}>
                 <div

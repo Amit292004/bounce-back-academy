@@ -20,7 +20,6 @@ import {
   ArrowLeft,
   RotateCcw,
   AlertCircle,
-  ExternalLink,
 } from 'lucide-react';
 import {
   SearchCategory,
@@ -78,18 +77,22 @@ export default function UniversalSearchModal({
   const listRef = useRef<HTMLDivElement>(null);
   const prevFocusedElement = useRef<HTMLElement | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const requestIdRef = useRef<number>(0);
 
-  // Load recent searches from localStorage
+  // Load recent searches from localStorage after mount without cascading sync state
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    try {
-      const stored = localStorage.getItem(RECENT_SEARCHES_KEY);
-      if (stored) {
-        setRecentSearches(JSON.parse(stored).slice(0, 6));
+    const rafId = window.requestAnimationFrame(() => {
+      try {
+        const stored = localStorage.getItem(RECENT_SEARCHES_KEY);
+        if (stored) {
+          setRecentSearches(JSON.parse(stored).slice(0, 6));
+        }
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
-    }
+    });
+    return () => window.cancelAnimationFrame(rafId);
   }, []);
 
   const saveRecentSearch = (term: string) => {
@@ -115,14 +118,14 @@ export default function UniversalSearchModal({
 
   // Focus management and keyboard lock
   useEffect(() => {
+    let rafId = 0;
     if (isOpen) {
       prevFocusedElement.current = document.activeElement as HTMLElement;
       document.body.style.overflow = 'hidden';
-      // Auto-focus input
-      setTimeout(() => {
+      rafId = window.requestAnimationFrame(() => {
         inputRef.current?.focus();
         inputRef.current?.select();
-      }, 50);
+      });
     } else {
       document.body.style.overflow = '';
       if (prevFocusedElement.current) {
@@ -130,18 +133,25 @@ export default function UniversalSearchModal({
       }
     }
     return () => {
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
       document.body.style.overflow = '';
     };
   }, [isOpen]);
 
-  // Fetch search results with debouncing and request cancellation
+  // Fetch search results with debouncing, request cancellation, and stale-response protection
   const fetchSearchResults = useCallback(
     async (q: string, category: SearchCategory) => {
       const trimmed = q.trim();
+      const currentRequestId = ++requestIdRef.current;
+
       if (!trimmed) {
+        if (abortControllerRef.current) {
+          abortControllerRef.current.abort();
+        }
         setResults([]);
         setLoading(false);
         setError(null);
+        setSelectedIndex(-1);
         setCategoryCounts({
           all: 0,
           courses: 0,
@@ -179,17 +189,23 @@ export default function UniversalSearchModal({
         }
 
         const data: SearchResponse = await res.json();
+        if (currentRequestId !== requestIdRef.current || controller.signal.aborted) {
+          return;
+        }
         setResults(data.results || []);
         if (data.categoryCounts) {
           setCategoryCounts(data.categoryCounts);
         }
         setSelectedIndex(data.results && data.results.length > 0 ? 0 : -1);
-      } catch (err: any) {
-        if (err.name !== 'AbortError') {
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === 'AbortError') return;
+        if (currentRequestId === requestIdRef.current) {
           setError('Failed to fetch search results. Please check your connection.');
         }
       } finally {
-        setLoading(false);
+        if (currentRequestId === requestIdRef.current) {
+          setLoading(false);
+        }
       }
     },
     []
@@ -199,7 +215,7 @@ export default function UniversalSearchModal({
     if (!isOpen) return;
     const timer = setTimeout(() => {
       fetchSearchResults(query, selectedCategory);
-    }, 200);
+    }, 160);
 
     return () => clearTimeout(timer);
   }, [query, selectedCategory, isOpen, fetchSearchResults]);
@@ -327,7 +343,7 @@ export default function UniversalSearchModal({
     const parts = text.split(regex);
 
     return parts.map((part, i) =>
-      regex.test(part) ? (
+      i % 2 === 1 ? (
         <mark key={i} className={styles.highlight}>
           {part}
         </mark>

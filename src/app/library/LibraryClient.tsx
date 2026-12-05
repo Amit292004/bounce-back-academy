@@ -19,7 +19,9 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import PWVideoPlayer from '@/components/video/PWVideoPlayer';
 import InteractionButtons from '@/components/InteractionButtons';
-import { handleDownload, getViewLink } from '@/lib/utils';
+import { handleDownload, getViewLink, getDownloadLink } from '@/lib/utils';
+import { fetchPublicList, fetchStudentMe, getCachedStudentMe } from '@/lib/clientCache';
+import { recordStudyAction, saveLastActivity } from '@/lib/studyProgress';
 
 interface ResourceItem {
   id: string;
@@ -91,23 +93,11 @@ export default function LibraryClient() {
 
   // Check auth state for downloads & favorites
   useEffect(() => {
-    (async () => {
-      try {
-        const cachedMe = sessionStorage.getItem('bb_student_me');
-        if (cachedMe) {
-          const data = JSON.parse(cachedMe);
-          setIsAuthenticated(data.authenticated);
-        }
-        const res = await fetch('/api/student/me');
-        if (res.ok) {
-          const data = await res.json();
-          sessionStorage.setItem('bb_student_me', JSON.stringify(data));
-          setIsAuthenticated(data.authenticated);
-        }
-      } catch {
-        // silent
-      }
-    })();
+    const cachedMe = getCachedStudentMe();
+    if (cachedMe) setIsAuthenticated(Boolean(cachedMe.authenticated));
+    fetchStudentMe()
+      .then((data) => setIsAuthenticated(Boolean(data?.authenticated)))
+      .catch(() => {});
   }, []);
 
   // Sync with URL
@@ -123,13 +113,50 @@ export default function LibraryClient() {
     [router, searchParams]
   );
 
-  // Fetch subjects list for filter pills
+  // Fetch subjects list for filter pills & resolve human-readable ?subject= names
   useEffect(() => {
-    fetch('/api/admin/subjects')
-      .then((r) => (r.ok ? r.json() : []))
-      .then((data) => setSubjectsList(data))
+    fetchPublicList<{ id: string; name: string }>('/api/admin/subjects', 'bb_subjects')
+      .then((data) => {
+        setSubjectsList(data);
+        const rawSubject = searchParams.get('subject');
+        if (rawSubject && rawSubject !== 'all') {
+          const matched = data.find(
+            (s) => s.id === rawSubject || s.name.toLowerCase() === rawSubject.trim().toLowerCase()
+          );
+          if (matched && matched.id !== rawSubject) {
+            setSelectedSubject(matched.id);
+          }
+        }
+      })
       .catch(() => {});
-  }, []);
+  }, [searchParams]);
+
+  const openLibraryVideo = (item: ResourceItem) => {
+    setActiveVideo(item);
+    recordStudyAction(20);
+    saveLastActivity({
+      type: 'VIDEO',
+      id: item.id,
+      title: item.title,
+      subtitle: `${item.className} · ${item.subject}`,
+      href: `/library?type=videos&class=${encodeURIComponent(item.className)}`,
+      className: item.className,
+      subject: item.subject,
+    });
+  };
+
+  const trackLibraryDoc = (item: ResourceItem, docType: 'NOTE' | 'PAPER') => {
+    recordStudyAction(15);
+    saveLastActivity({
+      type: docType,
+      id: item.id,
+      title: item.title,
+      subtitle: `${item.className} · ${item.subject}`,
+      href: `/library?type=${docType === 'NOTE' ? 'notes' : 'papers'}&class=${encodeURIComponent(item.className)}`,
+      className: item.className,
+      subject: item.subject,
+    });
+  };
 
   // Fetch library data
   const fetchLibrary = useCallback(async () => {
@@ -154,11 +181,15 @@ export default function LibraryClient() {
   }, [query, activeTab, selectedClass, selectedSubject]);
 
   useEffect(() => {
+    if (!query.trim()) {
+      fetchLibrary();
+      return;
+    }
     const timer = setTimeout(() => {
       fetchLibrary();
-    }, 250);
+    }, 200);
     return () => clearTimeout(timer);
-  }, [fetchLibrary]);
+  }, [fetchLibrary, query]);
 
   const handleTabChange = (tabId: string) => {
     setActiveTab(tabId);
@@ -418,7 +449,7 @@ export default function LibraryClient() {
                   {/* Interactive High-Def Video Thumbnail with Play Overlay */}
                   <div
                     className={styles.thumbnailContainer}
-                    onClick={() => setActiveVideo(item)}
+                    onClick={() => openLibraryVideo(item)}
                     title={`Play "${item.title}" in Theater Player`}
                   >
                     {thumbUrl ? (
@@ -455,7 +486,7 @@ export default function LibraryClient() {
                   <div className={styles.cardBody}>
                     <div>
                       <h3
-                        onClick={() => setActiveVideo(item)}
+                        onClick={() => openLibraryVideo(item)}
                         className={styles.cardTitle}
                         title={item.title}
                         style={{ cursor: 'pointer' }}
@@ -489,7 +520,7 @@ export default function LibraryClient() {
 
                       <div className={styles.cardActions}>
                         <button
-                          onClick={() => setActiveVideo(item)}
+                          onClick={() => openLibraryVideo(item)}
                           className={styles.btnDownload}
                           aria-label={`Watch ${item.title}`}
                         >
@@ -597,6 +628,7 @@ export default function LibraryClient() {
                         {viewLink && (
                           <Link
                             href={viewLink}
+                            onClick={() => trackLibraryDoc(item, 'NOTE')}
                             className={styles.btnView}
                             aria-label={`View ${item.title}`}
                           >
@@ -615,7 +647,10 @@ export default function LibraryClient() {
                           </Link>
                         ) : item.downloadUrl ? (
                           <button
-                            onClick={() => handleDownload(item.downloadUrl || '', item.title)}
+                            onClick={() => {
+                              trackLibraryDoc(item, 'NOTE');
+                              handleDownload(getDownloadLink(item.downloadUrl || ''), `${item.title}.pdf`);
+                            }}
                             className={styles.btnDownload}
                             aria-label={`Download ${item.title}`}
                           >
@@ -631,6 +666,7 @@ export default function LibraryClient() {
                         {viewLink && (
                           <Link
                             href={viewLink}
+                            onClick={() => trackLibraryDoc(item, 'PAPER')}
                             className={styles.btnView}
                             aria-label={`View ${item.title}`}
                           >
@@ -649,7 +685,10 @@ export default function LibraryClient() {
                           </Link>
                         ) : item.downloadUrl ? (
                           <button
-                            onClick={() => handleDownload(item.downloadUrl || '', item.title)}
+                            onClick={() => {
+                              trackLibraryDoc(item, 'PAPER');
+                              handleDownload(getDownloadLink(item.downloadUrl || ''), `${item.title}.pdf`);
+                            }}
                             className={styles.btnDownload}
                             aria-label={`Download ${item.title}`}
                           >
@@ -662,7 +701,7 @@ export default function LibraryClient() {
 
                     {item.type === 'QUIZ' && (
                       <Link
-                        href="/quiz"
+                        href={item.className ? `/quiz?class=${encodeURIComponent(item.className)}` : '/quiz'}
                         className={styles.btnDownload}
                         style={{ width: '100%' }}
                       >

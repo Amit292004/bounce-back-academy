@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Create Student Account | Bounce Back Academy',
+  title: 'Create Student Account',
   robots: {
     index: false,
     follow: false,

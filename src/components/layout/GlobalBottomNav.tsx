@@ -61,21 +61,16 @@ export default function GlobalBottomNav() {
   useEffect(() => {
     if (!mounted) return;
 
-    setCurrentHash(window.location.hash);
-
     const handleHashChange = () => setCurrentHash(window.location.hash);
-    const interval = setInterval(() => {
-      if (window.location.hash !== currentHash) {
-        setCurrentHash(window.location.hash);
-      }
-    }, 200);
+    handleHashChange();
 
-    window.addEventListener('hashchange', handleHashChange);
+    window.addEventListener('hashchange', handleHashChange, { passive: true });
+    window.addEventListener('popstate', handleHashChange, { passive: true });
     return () => {
-      clearInterval(interval);
       window.removeEventListener('hashchange', handleHashChange);
+      window.removeEventListener('popstate', handleHashChange);
     };
-  }, [pathname, mounted, currentHash]);
+  }, [pathname, mounted]);
 
   useEffect(() => {
     if (!mounted) return;
@@ -102,18 +97,18 @@ export default function GlobalBottomNav() {
         aria-label="Mobile Bottom Navigation"
       >
         {tabs.map((tab) => {
-          const isClassesTab = tab.href === '/school' || tab.href.includes('#classes');
+          const isClassesTab = tab.href === '/school' || tab.href.includes('#class-finder');
           const isHomeTab = tab.href.startsWith('/?noredirect=true');
           const isCoursesTab = tab.href === '/courses';
           const isAiTab = tab.href === '/ai-tutor' || tab.href === '/ask';
           const isDashboardTab = tab.href === '/dashboard';
 
           const isActive = isHomeTab
-            ? pathname === '/' && currentHash !== '#classes'
+            ? pathname === '/' && currentHash !== '#class-finder'
             : isClassesTab
             ? pathname?.startsWith('/school') || isClassRoute
             : isCoursesTab
-            ? pathname?.startsWith('/courses') || pathname?.startsWith('/exams') || pathname?.startsWith('/skills') || pathname?.startsWith('/premium')
+            ? pathname?.startsWith('/courses') || pathname?.startsWith('/exams') || pathname?.startsWith('/skills')
             : isAiTab
             ? pathname === '/ask' || pathname === '/ai-tutor'
             : isDashboardTab

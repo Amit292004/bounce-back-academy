@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { prisma } from '@/lib/prisma';
 import fs from 'fs';
 import path from 'path';
 import { logger } from '@/lib/logger';
+import { requireAdminResponse } from '@/lib/adminAuth';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -34,7 +35,12 @@ const DEFAULT_AD: AdConfig = {
   isActive: true,
 };
 
-function sanitizeAd(item: any, index: number = 0): AdConfig {
+function sanitizeAd(item: Partial<AdConfig> & Record<string, unknown>, index: number = 0): AdConfig {
+  const badgeType =
+    typeof item.badgeType === 'string' && ['alert', 'ai', 'study', 'sponsored'].includes(item.badgeType)
+      ? (item.badgeType as AdConfig['badgeType'])
+      : 'sponsored';
+
   return {
     id: typeof item.id === 'string' && item.id.trim() ? item.id.trim() : `ad-${Date.now()}-${index}`,
     imageUrl: typeof item.imageUrl === 'string' ? item.imageUrl.trim() : '',
@@ -43,10 +49,10 @@ function sanitizeAd(item: any, index: number = 0): AdConfig {
     description: typeof item.description === 'string' ? item.description.trim() : '',
     buttonText: typeof item.buttonText === 'string' && item.buttonText.trim() ? item.buttonText.trim() : 'Explore Offer',
     badge: typeof item.badge === 'string' && item.badge.trim() ? item.badge.trim() : 'Featured Campaign',
-    badgeType: ['alert', 'ai', 'study', 'sponsored'].includes(item.badgeType) ? item.badgeType : 'sponsored',
+    badgeType,
     isActive: item.isActive !== undefined ? Boolean(item.isActive) : true,
     order: typeof item.order === 'number' ? item.order : index,
-    updatedAt: item.updatedAt || new Date().toISOString(),
+    updatedAt: typeof item.updatedAt === 'string' && item.updatedAt ? item.updatedAt : new Date().toISOString(),
   };
 }
 
@@ -64,7 +70,7 @@ function getLocalAds(): AdConfig[] {
     if (fs.existsSync(singlePath)) {
       const data = JSON.parse(fs.readFileSync(singlePath, 'utf8'));
       if (Array.isArray(data.ads) && data.ads.length > 0) {
-        return data.ads.map((d: any, i: number) => sanitizeAd(d, i));
+        return data.ads.map((d: Partial<AdConfig> & Record<string, unknown>, i: number) => sanitizeAd(d, i));
       }
       if (data && typeof data === 'object') {
         return [sanitizeAd(data, 0)];
@@ -107,7 +113,7 @@ export async function GET() {
             const dbAds = JSON.parse(branding.adMessage);
             if (Array.isArray(dbAds) && dbAds.length > 0) {
               return NextResponse.json({
-                ...(dbAds.find((a: any) => a.isActive) || dbAds[0]),
+                ...(dbAds.find((a: AdConfig) => a.isActive) || dbAds[0]),
                 ads: dbAds,
               }, {
                 headers: {
@@ -145,6 +151,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const unauthorized = await requireAdminResponse();
+  if (unauthorized) return unauthorized;
+
   try {
     const body = await request.json();
     let ads = getLocalAds();
@@ -154,7 +163,7 @@ export async function POST(request: Request) {
       ads = body.map((item, idx) => sanitizeAd(item, idx));
     } else if (Array.isArray(body.ads)) {
       // Replaced entire list via { ads: [...] }
-      ads = body.ads.map((item: any, idx: number) => sanitizeAd(item, idx));
+      ads = body.ads.map((item: Partial<AdConfig> & Record<string, unknown>, idx: number) => sanitizeAd(item, idx));
     } else {
       // Single ad update or creation
       const clean = sanitizeAd(body, ads.length);
@@ -169,14 +178,7 @@ export async function POST(request: Request) {
     // Save to local JSON files (hero_ads.json and hero_ad.json)
     saveLocalAds(ads);
 
-    // Revalidate homepage SSR cache immediately
-    try {
-      revalidatePath('/');
-    } catch (revErr) {
-      logger.error('Failed to revalidate / route:', revErr);
-    }
-
-    // Persist to PostgreSQL branding table
+    // Persist to PostgreSQL branding table before revalidating SSR caches
     try {
       if (prisma && prisma.branding) {
         const existing = await prisma.branding.findFirst();
@@ -199,6 +201,14 @@ export async function POST(request: Request) {
       }
     } catch (dbErr) {
       logger.error('Failed to sync ads to prisma.branding:', dbErr);
+    }
+
+    // Revalidate homepage SSR cache & hero-ads tag after both file & DB stores update
+    try {
+      revalidateTag('hero-ads', 'max');
+      revalidatePath('/');
+    } catch (revErr) {
+      logger.error('Failed to revalidate / route:', revErr);
     }
 
     const primaryAd = ads.find(a => a.isActive) || ads[0] || DEFAULT_AD;

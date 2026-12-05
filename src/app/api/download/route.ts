@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sanitizeFileName } from '@/lib/utils';
+import { validateAllowedMediaUrl } from '@/lib/urlSecurity';
 
 /**
  * GET /api/download?url=<encoded-url>&name=<filename>
@@ -22,11 +23,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Missing url parameter' }, { status: 400 });
   }
 
-  // Resolve relative URLs to full origin URLs if needed
-  let targetUrl = rawUrl;
-  if (!targetUrl.startsWith('http://') && !targetUrl.startsWith('https://')) {
-    targetUrl = new URL(rawUrl, request.url).toString();
+  const validatedInitialUrl = validateAllowedMediaUrl(rawUrl, request.url);
+  if (!validatedInitialUrl) {
+    return NextResponse.json({ error: 'Invalid or disallowed url' }, { status: 400 });
   }
+
+  let targetUrl = validatedInitialUrl.toString();
 
   // Extract Google Drive File ID
   let driveFileId = '';
@@ -43,6 +45,12 @@ export async function GET(request: NextRequest) {
       targetUrl = `https://drive.usercontent.google.com/download?id=${driveFileId}&export=download`;
     }
   }
+
+  const validatedTarget = validateAllowedMediaUrl(targetUrl, request.url);
+  if (!validatedTarget) {
+    return NextResponse.json({ error: 'Invalid or disallowed url' }, { status: 400 });
+  }
+  targetUrl = validatedTarget.toString();
 
   const driveViewFallback = driveFileId
     ? `https://drive.google.com/file/d/${driveFileId}/view`
@@ -98,7 +106,11 @@ export async function GET(request: NextRequest) {
           confirmUrl = `${targetUrl}${sep}confirm=${raw}`;
         }
 
-        res = await fetch(confirmUrl, {
+        const validatedConfirm = validateAllowedMediaUrl(confirmUrl, request.url);
+        if (!validatedConfirm) {
+          return NextResponse.json({ error: 'Disallowed confirmation redirect' }, { status: 400 });
+        }
+        res = await fetch(validatedConfirm.toString(), {
           headers: fetchHeaders,
           redirect: 'follow',
         });

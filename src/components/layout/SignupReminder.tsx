@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { X } from 'lucide-react';
+import { fetchPublicBranding, fetchStudentMe } from '@/lib/clientCache';
 
 export default function SignupReminder() {
   const [visible, setVisible] = useState(false);
@@ -11,16 +12,12 @@ export default function SignupReminder() {
   const [siteLogo, setSiteLogo] = useState<string | null>(null);
 
   useEffect(() => {
-    // Always check auth — do NOT skip based on sessionStorage
     const checkAuth = async () => {
       try {
-        const res = await fetch('/api/student/me');
-        if (res.ok) {
-          const data = await res.json();
-          if (data.authenticated === true) {
-            setIsLoggedIn(true); // logged in → never show banner
-            return;
-          }
+        const data = await fetchStudentMe();
+        if (data.authenticated === true) {
+          setIsLoggedIn(true); // logged in → never show banner
+          return;
         }
         setIsLoggedIn(false);
       } catch {
@@ -28,26 +25,17 @@ export default function SignupReminder() {
       }
     };
 
-    const fetchBranding = async () => {
-      const cached = sessionStorage.getItem('bb_branding_logo');
-      if (cached) {
-        setSiteLogo(cached);
-        return;
-      }
+    const loadBranding = async () => {
       try {
-        const res = await fetch('/api/admin/branding');
-        if (res.ok) {
-          const data = await res.json();
-          if (data.siteLogo) {
-            setSiteLogo(data.siteLogo);
-            sessionStorage.setItem('bb_branding_logo', data.siteLogo);
-          }
+        const data = await fetchPublicBranding();
+        if (data.siteLogo) {
+          setSiteLogo(data.siteLogo);
         }
       } catch { }
     };
 
     checkAuth();
-    fetchBranding();
+    loadBranding();
   }, []);
 
   useEffect(() => {
@@ -69,17 +57,8 @@ export default function SignupReminder() {
     <>
       <style>{`
         @keyframes sr-slideUp {
-          from { opacity: 0; transform: translateX(-50%) translateY(28px); }
+          from { opacity: 0; transform: translateX(-50%) translateY(18px); }
           to   { opacity: 1; transform: translateX(-50%) translateY(0); }
-        }
-        @keyframes sr-borderSpin {
-          0%   { background-position: 0% 50%; }
-          50%  { background-position: 100% 50%; }
-          100% { background-position: 0% 50%; }
-        }
-        @keyframes sr-iconPulse {
-          0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--foreground) 18%, transparent); }
-          50%       { box-shadow: 0 0 0 8px transparent; }
         }
 
         .sr-outer {
@@ -90,8 +69,8 @@ export default function SignupReminder() {
           z-index: 9999;
           width: calc(100% - 2rem);
           max-width: 520px;
-          animation: sr-slideUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-          transition: bottom 0.3s ease, opacity 0.2s ease;
+          animation: sr-slideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+          transition: bottom 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
         }
 
         body.mobile-drawer-open .sr-outer {
@@ -116,8 +95,8 @@ export default function SignupReminder() {
         .sr-card {
           border-radius: 17px;
           background: var(--surface);
-          backdrop-filter: blur(20px) saturate(180%);
-          -webkit-backdrop-filter: blur(20px) saturate(180%);
+          backdrop-filter: blur(8px) saturate(140%);
+          -webkit-backdrop-filter: blur(8px) saturate(140%);
           padding: 0.9rem 1.1rem;
           display: flex;
           align-items: center;
@@ -151,7 +130,6 @@ export default function SignupReminder() {
           flex-shrink: 0;
           position: relative;
           z-index: 1;
-          animation: sr-iconPulse 2.5s ease-in-out infinite;
           box-shadow: 0 4px 12px color-mix(in srgb, var(--primary) 15%, transparent);
         }
         .sr-icon-img {

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Saved Favourites | Bounce Back Academy',
+  title: 'Saved Favourites',
   robots: {
     index: false,
     follow: false,

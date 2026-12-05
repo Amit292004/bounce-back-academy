@@ -6,7 +6,13 @@ import Link from 'next/link';
 import { FaFileAlt, FaDownload, FaEye, FaSearch, FaTimes, FaCalendarAlt, FaLayerGroup } from 'react-icons/fa';
 import InteractionButtons from '@/components/InteractionButtons';
 import { getDownloadLink, getViewLink, handleDownload } from '@/lib/utils';
+import { fetchPublicList, fetchStudentMe, getCachedStudentMe } from '@/lib/clientCache';
+import { recordStudyAction, saveLastActivity } from '@/lib/studyProgress';
 import styles from './page.module.css';
+
+const FALLBACK_COURSES: Course[] = [
+  'Class 8', 'Class 9', 'Class 10', 'Class 11', 'Class 12', 'CUET', 'JEE', 'NEET', 'Skills'
+].map((name, i) => ({ id: `fallback-${i}`, name }));
 
 interface Paper {
   id: string;
@@ -76,7 +82,7 @@ function PapersContent({ initialPapers = [] }: { initialPapers?: Paper[] }) {
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [years, setYears] = useState<Year[]>([]);
   const [chapters, setChapters] = useState<Chapter[]>([]);
-  const [courses, setCourses] = useState<Course[]>([]);
+  const [courses, setCourses] = useState<Course[]>(FALLBACK_COURSES);
   const [mode, setMode] = useState<'year-wise' | 'chapter-wise'>('year-wise');
   const [loading, setLoading] = useState(initialPapers.length === 0);
   const [search, setSearch] = useState('');
@@ -88,6 +94,13 @@ function PapersContent({ initialPapers = [] }: { initialPapers?: Paper[] }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authReady,       setAuthReady]       = useState(initialPapers.length > 0);
 
+  const normalizeClass = (c: string) => (c || '').toLowerCase().replace(/^class\s*/i, '').trim();
+  const resolveClassOption = (rawClass: string, list: Course[]) => {
+    const target = normalizeClass(rawClass);
+    const match = list.find((c) => normalizeClass(c.name) === target);
+    return match ? match.name : rawClass;
+  };
+
   const updateURL = (params: Record<string, string>) => {
     const newParams = new URLSearchParams(searchParams.toString());
     Object.entries(params).forEach(([key, value]) => {
@@ -98,51 +111,58 @@ function PapersContent({ initialPapers = [] }: { initialPapers?: Paper[] }) {
   };
 
   const fetchMeta = async () => {
-    const [sRes, yRes, cRes, coursesRes] = await Promise.all([
-      fetch('/api/admin/subjects'),
-      fetch('/api/admin/years'),
-      fetch('/api/admin/chapters'),
-      fetch('/api/admin/courses'),
+    const [sData, yData, cData, coursesData] = await Promise.all([
+      fetchPublicList<Subject>('/api/admin/subjects', 'bb_subjects'),
+      fetchPublicList<Year>('/api/admin/years', 'bb_years'),
+      fetchPublicList<Chapter>('/api/admin/chapters', 'bb_chapters'),
+      fetchPublicList<Course>('/api/admin/courses', 'bb_courses'),
     ]);
-    if (sRes.ok)       setSubjects(await sRes.json());
-    if (yRes.ok)       setYears(await yRes.json());
-    if (cRes.ok)       setChapters(await cRes.json());
-    if (coursesRes.ok) setCourses(await coursesRes.json());
+    if (sData.length > 0) {
+      setSubjects(sData);
+      const rawSubject = searchParams.get('subject');
+      if (rawSubject) {
+        const matched = sData.find(
+          (s) => s.id === rawSubject || s.name.toLowerCase() === rawSubject.trim().toLowerCase()
+        );
+        if (matched && matched.id !== rawSubject) {
+          setSelectedSubject(matched.id);
+        }
+      }
+    }
+    if (yData.length > 0)       setYears(yData);
+    if (cData.length > 0)       setChapters(cData);
+    const finalCourses = coursesData.length > 0 ? coursesData : FALLBACK_COURSES;
+    if (coursesData.length > 0) {
+      setCourses(coursesData);
+      setSelectedClass((prev) => (prev ? resolveClassOption(prev, coursesData) : prev));
+    }
+    return finalCourses;
   };
 
   useEffect(() => {
-    fetchMeta();
+    let loadedCourses = FALLBACK_COURSES;
+    fetchMeta().then((list) => {
+      loadedCourses = list;
+    });
     (async () => {
       try {
-        const cachedMe = sessionStorage.getItem('bb_student_me');
+        const cachedMe = getCachedStudentMe();
         if (cachedMe) {
-          const data = JSON.parse(cachedMe);
-          setIsAuthenticated(data.authenticated);
-          if (data.authenticated && data.class && !searchParams.get('class') && !selectedClass) {
-            setSelectedClass(data.class);
+          setIsAuthenticated(cachedMe.authenticated);
+          if (cachedMe.authenticated && cachedMe.class && cachedMe.class !== 'Not Selected' && !searchParams.get('class') && !selectedClass) {
+            setSelectedClass(resolveClassOption(cachedMe.class, loadedCourses));
           }
           setAuthReady(true);
         }
-        const res = await fetch('/api/student/me');
-        if (res.ok) {
-          const data = await res.json();
-          sessionStorage.setItem('bb_student_me', JSON.stringify(data));
-          if (!cachedMe) {
-            setIsAuthenticated(data.authenticated);
-            if (data.authenticated && data.class && !searchParams.get('class') && !selectedClass) {
-              setSelectedClass(data.class);
-            }
-            setAuthReady(true);
-          }
-        } else if (!cachedMe) {
-          setIsAuthenticated(false);
-          setAuthReady(true);
+        const data = await fetchStudentMe();
+        setIsAuthenticated(data.authenticated);
+        if (data.authenticated && data.class && data.class !== 'Not Selected' && !searchParams.get('class') && !selectedClass) {
+          setSelectedClass(resolveClassOption(data.class, loadedCourses));
         }
+        setAuthReady(true);
       } catch {
-        if (!sessionStorage.getItem('bb_student_me')) {
-          setIsAuthenticated(false);
-          setAuthReady(true);
-        }
+        setIsAuthenticated(false);
+        setAuthReady(true);
       }
     })();
   }, []);
@@ -175,8 +195,8 @@ function PapersContent({ initialPapers = [] }: { initialPapers?: Paper[] }) {
   };
 
   const filteredChapters = chapters.filter(ch =>
-    (selectedClass   ? ch.className  === selectedClass   : true) &&
-    (selectedSubject ? ch.subjectId  === selectedSubject : true)
+    (selectedClass   ? normalizeClass(ch.className) === normalizeClass(selectedClass) : true) &&
+    (selectedSubject ? ch.subjectId === selectedSubject : true)
   );
 
   const filteredPapers = papers.filter(p =>
@@ -437,6 +457,18 @@ function PapersContent({ initialPapers = [] }: { initialPapers?: Paper[] }) {
                           if (base.startsWith('/view')) return `${base}&title=${encodeURIComponent(paper.title)}`;
                           return base;
                         })()}
+                        onClick={() => {
+                          recordStudyAction(15);
+                          saveLastActivity({
+                            type: 'PAPER',
+                            id: paper.id,
+                            title: paper.title,
+                            subtitle: `${displayClass} · ${paper.subject.name}`,
+                            href: `/papers?class=${encodeURIComponent(paper.className)}&subject=${encodeURIComponent(paper.subject.id)}`,
+                            className: paper.className,
+                            subject: paper.subject.name,
+                          });
+                        }}
                         className={styles.btnView}
                         aria-label={`View ${paper.title}`}
                       >
@@ -453,7 +485,19 @@ function PapersContent({ initialPapers = [] }: { initialPapers?: Paper[] }) {
                       </Link>
                     ) : (paper.downloadFile || paper.viewUrl) ? (
                       <button
-                        onClick={() => handleDownload(getDownloadLink(paper.downloadFile || paper.viewUrl), `${paper.title}.pdf`)}
+                        onClick={() => {
+                          recordStudyAction(15);
+                          saveLastActivity({
+                            type: 'PAPER',
+                            id: paper.id,
+                            title: paper.title,
+                            subtitle: `${displayClass} · ${paper.subject.name}`,
+                            href: `/papers?class=${encodeURIComponent(paper.className)}&subject=${encodeURIComponent(paper.subject.id)}`,
+                            className: paper.className,
+                            subject: paper.subject.name,
+                          });
+                          handleDownload(getDownloadLink(paper.downloadFile || paper.viewUrl), `${paper.title}.pdf`);
+                        }}
                         className={styles.btnDownload}
                         aria-label={`Download ${paper.title}`}
                       >

@@ -93,8 +93,12 @@
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), border-color 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), transform 0.12s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
   font-family: inherit;
+}
+
+.btnClassSwitch:active {
+  transform: scale(0.97);
 }
 
 :global(.light) .btnClassSwitch {
@@ -146,6 +150,241 @@
 .btnActionPrimary:hover {
   opacity: 0.92;
   transform: translateY(-1px);
+}
+
+/* ── Study Streak & Daily Goal Strip ── */
+.momentumStrip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: 14px;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.momentumLeft {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.streakBadge {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.streakFlame {
+  color: var(--brand-orange-text);
+  flex-shrink: 0;
+}
+
+.streakValue {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--foreground);
+  line-height: 1.2;
+}
+
+.streakSub {
+  font-size: 0.75rem;
+  color: var(--secondary);
+  margin-top: 2px;
+}
+
+.weekDaysRow {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.weekDayCell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.weekDayDot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--surface-border);
+  background: var(--surface-card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--secondary);
+}
+
+.weekDayDotToday {
+  border-color: var(--brand-orange-border);
+}
+
+.weekDayDotActive {
+  background: var(--brand-orange);
+  border-color: var(--brand-orange);
+  color: #ffffff;
+}
+
+.weekDayLabel {
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: var(--secondary);
+}
+
+.dailyGoalBox {
+  min-width: 220px;
+  flex: 1;
+  max-width: 300px;
+}
+
+.dailyGoalTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.45rem;
+  gap: 0.5rem;
+}
+
+.dailyGoalTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--foreground);
+}
+
+.dailyGoalCount {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--secondary);
+}
+
+.dailyGoalBarTrack {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface-highlight);
+  overflow: hidden;
+}
+
+.dailyGoalBarFill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--brand-orange);
+  transition: width 0.3s ease;
+}
+
+/* ── Resume Learning Hero Card ── */
+.resumeBanner {
+  margin-bottom: 1.35rem;
+}
+
+.resumeCard {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--brand-orange-border);
+  text-decoration: none;
+  color: inherit;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.resumeCard:hover {
+  background: var(--surface-card);
+  border-color: var(--brand-orange);
+  transform: translateY(-1px);
+}
+
+.resumeIconBox {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: var(--brand-orange-light);
+  border: 1px solid var(--brand-orange-border);
+  color: var(--brand-orange-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.resumeBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.resumeEyebrowRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.2rem;
+}
+
+.resumeEyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--brand-orange-text);
+}
+
+.resumeMeta {
+  font-size: 0.72rem;
+  color: var(--secondary);
+}
+
+.resumeTitle {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.resumeAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 8px;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .momentumStrip {
+    padding: 0.9rem 1rem;
+  }
+  .dailyGoalBox {
+    max-width: none;
+    width: 100%;
+  }
+  .resumeCard {
+    flex-wrap: wrap;
+  }
+  .resumeAction {
+    width: 100%;
+    justify-content: center;
+  }
 }
 
 /* ── Stats / Quick Numbers Row ── */

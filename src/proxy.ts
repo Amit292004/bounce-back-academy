@@ -15,7 +15,15 @@ export const proxy: NextProxy = async (request) => {
     }
 
     // Exempt public GET endpoints used by student-facing components
-    if (method === 'GET' && (pathname === '/api/admin/branding' || pathname === '/api/admin/courses')) {
+    const publicGetPaths = new Set([
+      '/api/admin/branding',
+      '/api/admin/courses',
+      '/api/admin/subjects',
+      '/api/admin/chapters',
+      '/api/admin/years',
+      '/api/admin/material-types',
+    ]);
+    if (method === 'GET' && publicGetPaths.has(pathname)) {
       return NextResponse.next()
     }
 

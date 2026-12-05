@@ -1,5 +1,4 @@
 import { PrismaClient, Prisma } from '@prisma/client'
-import { logger } from '@/lib/logger'
 
 // Use event-based logging so DB errors go to stdout without triggering
 // the Next.js dev error overlay (which fires on console.error calls).

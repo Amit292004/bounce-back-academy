@@ -333,7 +333,7 @@ export default function FavoritesPage() {
                     {raw.title}
                   </h3>
                   <p className={styles.cardMeta}>
-                    Interactive Video Lesson • PW Theater Player
+                    Interactive Video Lesson • BBA Theater Player
                   </p>
 
                   <div className={styles.cardDivider} />

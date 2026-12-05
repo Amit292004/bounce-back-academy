@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { validateAllowedMediaUrl } from "@/lib/urlSecurity";
 
 /**
  * GET /api/proxy-pdf?url=<encoded-url>
@@ -15,6 +16,11 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Missing url parameter" }, { status: 400 });
   }
 
+  const validatedUrl = validateAllowedMediaUrl(url, request.url);
+  if (!validatedUrl) {
+    return NextResponse.json({ error: "Invalid or disallowed url" }, { status: 400 });
+  }
+
   const commonHeaders = {
     "User-Agent":
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
@@ -22,7 +28,7 @@ export async function GET(request: NextRequest) {
   };
 
   try {
-    const res1 = await fetch(url, { headers: commonHeaders, redirect: "follow" });
+    const res1 = await fetch(validatedUrl.toString(), { headers: commonHeaders, redirect: "follow" });
 
     if (!res1.ok) {
       return NextResponse.json(
@@ -57,7 +63,11 @@ export async function GET(request: NextRequest) {
         confirmUrl = `${url}${sep}confirm=t`;
       }
 
-      const res2 = await fetch(confirmUrl, { headers: commonHeaders, redirect: "follow" });
+      const validatedConfirm = validateAllowedMediaUrl(confirmUrl, request.url);
+      if (!validatedConfirm) {
+        return NextResponse.json({ error: "Disallowed confirmation redirect" }, { status: 400 });
+      }
+      const res2 = await fetch(validatedConfirm.toString(), { headers: commonHeaders, redirect: "follow" });
       if (!res2.ok) {
         return NextResponse.json({ error: "Could not bypass Drive confirmation" }, { status: 502 });
       }

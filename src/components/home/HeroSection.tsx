@@ -7,9 +7,10 @@ import {
   Bot,
 } from 'lucide-react';
 import styles from './HeroSection.module.css';
-import AnimatedTitle, { ROTATING_TOPICS } from './AnimatedTitle';
+import AnimatedTitle from './AnimatedTitle';
 import PromoCarousel from './PromoCarousel';
 import { HeroAdData } from '@/lib/adConfig';
+import { fetchPublicAnalytics, fetchStudentMe } from '@/lib/clientCache';
 
 interface Stats {
   users: number;
@@ -23,57 +24,51 @@ interface HeroSectionProps {
   userClass?: string | null;
   initialHeroAd?: HeroAdData | null;
   initialHeroAds?: HeroAdData[];
+  initialStats?: Stats;
 }
 
 function AnimatedNumber({ value, isLoading }: { value: number; isLoading: boolean }) {
-  const [displayed, setDisplayed] = useState(0);
-  useEffect(() => {
-    if (isLoading || value === 0) return;
-    const steps = 40;
-    const increment = value / steps;
-    let current = 0;
-    const timer = setInterval(() => {
-      current += increment;
-      if (current >= value) {
-        setDisplayed(value);
-        clearInterval(timer);
-      } else {
-        setDisplayed(Math.floor(current));
-      }
-    }, 1200 / steps);
-    return () => clearInterval(timer);
-  }, [value, isLoading]);
-
   if (isLoading) return <span className={styles.skeletonNum} />;
-  return <span>{displayed.toLocaleString()}+</span>;
+  return <span>{value.toLocaleString()}+</span>;
 }
 
-export default function HeroSection({ userClass: initialUserClass, initialHeroAd, initialHeroAds }: HeroSectionProps) {
-  const [stats, setStats] = useState<Stats>({ users: 0, papers: 0, notes: 0, videos: 0, activeNow: 0 });
-  const [loading, setLoading] = useState(true);
+export default function HeroSection({ userClass: initialUserClass, initialHeroAd, initialHeroAds, initialStats }: HeroSectionProps) {
+  const [stats, setStats] = useState<Stats>(
+    initialStats || { users: 0, papers: 0, notes: 0, videos: 0, activeNow: 0 }
+  );
+  const [loading, setLoading] = useState(!initialStats);
   const [userClass, setUserClass] = useState<string | null>(initialUserClass || null);
-  const [activeTopicIndex, setActiveTopicIndex] = useState(0);
+  const [, setActiveTopicIndex] = useState(0);
 
   useEffect(() => {
-    fetch('/api/analytics')
-      .then(r => r.json())
-      .then(d => {
-        setStats(d);
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
+    const hasInitialData =
+      initialStats &&
+      (initialStats.users > 0 || initialStats.papers > 0 || initialStats.notes > 0);
 
-    const syncClass = async () => {
+    const refreshStats = () => {
+      fetchPublicAnalytics<Stats>()
+        .then(d => {
+          if (d) setStats(d);
+          setLoading(false);
+        })
+        .catch(() => setLoading(false));
+    };
+
+    let statsTimer: number | undefined;
+    if (hasInitialData) {
+      statsTimer = window.setTimeout(refreshStats, 5000);
+    } else {
+      refreshStats();
+    }
+
+    const syncClass = async (force = false) => {
       try {
-        const res = await fetch('/api/student/me');
-        if (res.ok) {
-          const data = await res.json();
-          if (data.authenticated && data.class && data.class !== 'Not Selected') {
-            setUserClass(data.class);
-            localStorage.setItem('selectedClass', data.class);
-            document.cookie = `selected_class=${encodeURIComponent(data.class)}; path=/; max-age=31536000; SameSite=Lax`;
-            return;
-          }
+        const data = await fetchStudentMe(force);
+        if (data.authenticated && data.class && data.class !== 'Not Selected') {
+          setUserClass(data.class);
+          localStorage.setItem('selectedClass', data.class);
+          document.cookie = `selected_class=${encodeURIComponent(data.class)}; path=/; max-age=31536000; SameSite=Lax`;
+          return;
         }
       } catch {}
 
@@ -86,10 +81,10 @@ export default function HeroSection({ userClass: initialUserClass, initialHeroAd
     syncClass();
 
     const handleProfileUpdate = () => {
-      syncClass();
+      syncClass(true);
     };
 
-    const handleClassChange = (e: any) => {
+    const handleClassChange = (e: CustomEvent<string>) => {
       if (e?.detail) {
         setUserClass(e.detail);
       } else {
@@ -108,17 +103,16 @@ export default function HeroSection({ userClass: initialUserClass, initialHeroAd
     };
 
     window.addEventListener('profileUpdated', handleProfileUpdate);
-    window.addEventListener('classChanged', handleClassChange);
+    window.addEventListener('classChanged', handleClassChange as EventListener);
     window.addEventListener('storage', handleStorage);
 
     return () => {
+      if (statsTimer !== undefined) window.clearTimeout(statsTimer);
       window.removeEventListener('profileUpdated', handleProfileUpdate);
-      window.removeEventListener('classChanged', handleClassChange);
+      window.removeEventListener('classChanged', handleClassChange as EventListener);
       window.removeEventListener('storage', handleStorage);
     };
-  }, []);
-
-  const activeTopic = ROTATING_TOPICS[activeTopicIndex % ROTATING_TOPICS.length] || ROTATING_TOPICS[0];
+  }, [initialStats]);
 
   const classDisplayName = userClass
     ? (userClass.toLowerCase().startsWith('class') || ['cuet', 'jee', 'neet', 'skills'].includes(userClass.toLowerCase())

@@ -6,7 +6,7 @@ import CoursesClient from './CoursesClient';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Courses & Learning Modules | Bounce Back Academy',
+  title: 'Courses & Learning Modules',
   description:
     'Explore comprehensive syllabus-aligned courses, past papers, notes, and video modules for Classes 8–12, JEE, and NEET.',
   alternates: {

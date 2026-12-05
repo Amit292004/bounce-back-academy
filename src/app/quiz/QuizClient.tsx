@@ -1,12 +1,28 @@
 "use client";
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { FaGraduationCap, FaHourglassHalf, FaPlay, FaCheckCircle, FaTimesCircle, FaTrophy, FaArrowRight, FaRedo, FaRegFileAlt, FaKeyboard, FaEye, FaArrowLeft, FaListOl, FaTimes, FaSearch, FaLayerGroup } from 'react-icons/fa';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, RotateCcw, Bot } from 'lucide-react';
 import InteractionButtons from '@/components/InteractionButtons';
+import {
+  evaluateQuizAnswer,
+  parseMcqOptions,
+  resolveCorrectOptionIndex,
+  resolveCorrectAnswerDisplay,
+} from '@/lib/quizScoring';
+import {
+  getMistakes,
+  recordMistakes,
+  resolveMistake,
+  recordStudyAction,
+  saveLastActivity,
+  type MistakeQuestionItem,
+} from '@/lib/studyProgress';
 import styles from './page.module.css';
-import { logger } from '@/lib/logger'
+import { logger } from '@/lib/logger';
+import { fetchPublicList, fetchStudentMe, getCachedStudentMe } from '@/lib/clientCache';
 
 interface Question {
   id: string;
@@ -114,7 +130,8 @@ const STATIC_FALLBACK_QUIZZES: Quiz[] = [
   }
 ];
 
-export default function StudentQuizPage() {
+function StudentQuizContent() {
+  const searchParams = useSearchParams();
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [selectedQuiz, setSelectedQuiz] = useState<Quiz | null>(null);
   const [quizState, setQuizState] = useState<'dashboard' | 'playing' | 'summary'>('dashboard');
@@ -129,8 +146,13 @@ export default function StudentQuizPage() {
   const [score, setScore] = useState(0);
   const [wrongAnswersCount, setWrongAnswersCount] = useState(0);
   const [earnedXp, setEarnedXp] = useState(0);
+  const [missedInRun, setMissedInRun] = useState<MistakeQuestionItem[]>([]);
+  const [mistakesBank, setMistakesBank] = useState<MistakeQuestionItem[]>([]);
+  const [isMistakeMode, setIsMistakeMode] = useState(false);
+  const [noticeBanner, setNoticeBanner] = useState('');
+  const [confirmExit, setConfirmExit] = useState(false);
   const [search, setSearch] = useState('');
-  const [mode, setMode] = useState<'chapter-wise' | 'board-mocks'>('chapter-wise');
+  const [mode, setMode] = useState<'chapter-wise' | 'board-mocks' | 'mistakes'>('chapter-wise');
   const [selectedClassFilter, setSelectedClassFilter] = useState('all');
   const [selectedSubjectFilter, setSelectedSubjectFilter] = useState('');
   const [selectedChapterFilter, setSelectedChapterFilter] = useState('');
@@ -141,24 +163,32 @@ export default function StudentQuizPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   useEffect(() => {
-    (async () => {
-      try {
-        const cachedMe = sessionStorage.getItem('bb_student_me');
-        if (cachedMe) {
-          const data = JSON.parse(cachedMe);
-          setIsAuthenticated(data.authenticated);
-        }
-        const res = await fetch('/api/student/me');
-        if (res.ok) {
-          const data = await res.json();
-          sessionStorage.setItem('bb_student_me', JSON.stringify(data));
-          setIsAuthenticated(data.authenticated);
-        }
-      } catch {
-        // silent
+    const cachedMe = getCachedStudentMe();
+    if (cachedMe) setIsAuthenticated(Boolean(cachedMe.authenticated));
+    fetchStudentMe()
+      .then((data) => setIsAuthenticated(Boolean(data?.authenticated)))
+      .catch(() => {});
+
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      setMistakesBank(getMistakes());
+      const reqMode = searchParams.get('mode');
+      if (reqMode === 'mistakes') {
+        setMode('mistakes');
       }
-    })();
-  }, []);
+      const reqClass = searchParams.get('class');
+      if (reqClass) {
+        setSelectedClassFilter(reqClass);
+      }
+    });
+    const onProgressUpdate = () => setMistakesBank(getMistakes());
+    window.addEventListener('bba_progress_updated', onProgressUpdate);
+    return () => {
+      active = false;
+      window.removeEventListener('bba_progress_updated', onProgressUpdate);
+    };
+  }, [searchParams]);
   
   // Timer state
   const [timeLeft, setTimeLeft] = useState(30); // 30 seconds per question for text input
@@ -172,8 +202,7 @@ export default function StudentQuizPage() {
 
   const fetchClasses = async () => {
     try {
-      const res = await fetch('/api/admin/courses');
-      if (res.ok) setCourses(await res.json());
+      setCourses(await fetchPublicList('/api/admin/courses', 'bb_courses'));
     } catch (err) {
       logger.error('Failed to load courses:', err);
     }
@@ -181,12 +210,12 @@ export default function StudentQuizPage() {
 
   const fetchMeta = async () => {
     try {
-      const [subRes, chapRes] = await Promise.all([
-        fetch('/api/admin/subjects'),
-        fetch('/api/admin/chapters'),
+      const [subData, chapData] = await Promise.all([
+        fetchPublicList<{ id: string; name: string }>('/api/admin/subjects', 'bb_subjects'),
+        fetchPublicList<{ id: string; name: string; number: number; className: string; subjectId: string }>('/api/admin/chapters', 'bb_chapters'),
       ]);
-      if (subRes.ok) setSubjects(await subRes.json());
-      if (chapRes.ok) setChapters(await chapRes.json());
+      setSubjects(subData);
+      setChapters(chapData);
     } catch (err) {
       logger.error('Failed to load subjects/chapters:', err);
     }
@@ -213,10 +242,37 @@ export default function StudentQuizPage() {
     }
   };
 
+  const handleTimeOut = useCallback(() => {
+    setIsCorrect(false);
+    setIsAnswerValidated(true);
+    setWrongAnswersCount((prev) => prev + 1);
+    const question = selectedQuiz?.questions[currentQuestionIdx];
+    if (selectedQuiz && question) {
+      const mistakeItem: MistakeQuestionItem = {
+        id: question.id,
+        quizId: selectedQuiz.id,
+        quizTitle: stripEmojis(selectedQuiz.title) || 'Practice Assessment',
+        className: selectedQuiz.className,
+        subject: selectedQuiz.subject?.name || 'General',
+        questionText: question.questionText,
+        imageUrl: question.imageUrl,
+        type: question.type,
+        options: question.options,
+        answer: question.answer,
+        explanation: question.explanation,
+        timeLimit: question.timeLimit,
+        userAnswer: 'Timed out',
+        missedAt: new Date().toISOString(),
+      };
+      setMissedInRun((prev) => [...prev, mistakeItem]);
+      setMistakesBank(recordMistakes([mistakeItem]));
+    }
+  }, [selectedQuiz, currentQuestionIdx]);
+
   useEffect(() => {
     if (quizState === 'playing' && selectedQuiz && selectedQuiz.questions[currentQuestionIdx]) {
       const qDuration = selectedQuiz.questions[currentQuestionIdx].timeLimit || 30;
-      setTimeLeft(qDuration);
+      Promise.resolve().then(() => setTimeLeft(qDuration));
       timerRef.current = setInterval(() => {
         setTimeLeft((prev) => {
           if (prev <= 1) {
@@ -232,89 +288,124 @@ export default function StudentQuizPage() {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [quizState, currentQuestionIdx, selectedQuiz]);
+  }, [quizState, currentQuestionIdx, selectedQuiz, handleTimeOut]);
 
-  const handleTimeOut = () => {
-    setIsCorrect(false);
-    setIsAnswerValidated(true);
-    setWrongAnswersCount((prev) => prev + 1);
-  };
-
-  const startQuiz = (quiz: Quiz) => {
+  const startQuiz = (quiz: Quiz, mistakeSession = false) => {
     if (!quiz.questions || quiz.questions.length === 0) {
-      alert('This quiz has no questions yet. Please check back later!');
+      setNoticeBanner('This quiz has no questions yet. Please check back later or pick another assessment.');
       return;
     }
+    setNoticeBanner('');
+    setConfirmExit(false);
+    setIsMistakeMode(mistakeSession);
     setSelectedQuiz(quiz);
     setCurrentQuestionIdx(0);
     setScore(0);
     setWrongAnswersCount(0);
+    setMissedInRun([]);
     setTypedAnswer('');
     setSelectedMcqOption(null);
     setIsAnswerValidated(false);
     setIsCorrect(false);
     setQuizState('playing');
+    saveLastActivity({
+      type: 'QUIZ',
+      id: quiz.id,
+      title: stripEmojis(quiz.title) || 'Practice Assessment',
+      subtitle: `${quiz.subject?.name || 'General'} · ${quiz.questions.length} questions`,
+      href: mistakeSession ? '/quiz?mode=mistakes' : '/quiz',
+      className: quiz.className,
+      subject: quiz.subject?.name,
+    });
   };
 
-  const validateAnswer = () => {
-    if (isAnswerValidated) return;
-    
-    const question = selectedQuiz!.questions[currentQuestionIdx];
+  const startMistakesReview = (items: MistakeQuestionItem[]) => {
+    if (!items || items.length === 0) return;
+    const reviewQuiz: Quiz = {
+      id: 'mistake-review-' + Date.now(),
+      title: 'Mistake Review Session',
+      className: items[0].className || 'Revision',
+      subject: { name: items.length === 1 ? items[0].subject : 'Mixed Subjects' },
+      createdAt: new Date().toISOString(),
+      questions: items.map((m) => ({
+        id: m.id,
+        questionText: m.questionText,
+        imageUrl: m.imageUrl,
+        type: m.type,
+        options: m.options,
+        answer: m.answer,
+        explanation: m.explanation,
+        timeLimit: m.timeLimit ?? 45,
+      })),
+    };
+    startQuiz(reviewQuiz, true);
+  };
+
+  const validateAnswer = useCallback(() => {
+    if (isAnswerValidated || !selectedQuiz) return;
+
+    const question = selectedQuiz.questions[currentQuestionIdx];
+    if (!question) return;
     const isMCQ = question.type === 'MCQ';
 
-    if (isMCQ) {
-      if (selectedMcqOption === null) return;
-      
-      // Stop the timer
-      if (timerRef.current) clearInterval(timerRef.current);
-      
-      const correctIdx = parseInt(question.answer);
-      const matches = selectedMcqOption === correctIdx;
-      
-      setIsCorrect(matches);
-      setIsAnswerValidated(true);
-      
-      if (matches) {
-        setScore((prev) => prev + 1);
-      } else {
-        setWrongAnswersCount((prev) => prev + 1);
+    if (isMCQ && selectedMcqOption === null) return;
+    if (!isMCQ && !typedAnswer.trim()) return;
+
+    if (timerRef.current) clearInterval(timerRef.current);
+
+    const submittedValue = isMCQ ? String(selectedMcqOption) : typedAnswer.trim();
+    const matches = evaluateQuizAnswer(submittedValue, question);
+
+    setIsCorrect(matches);
+    setIsAnswerValidated(true);
+
+    if (matches) {
+      setScore((prev) => prev + 1);
+      if (isMistakeMode) {
+        setMistakesBank(resolveMistake(question.id));
       }
     } else {
-      if (!typedAnswer.trim()) return;
-      
-      // Stop the timer
-      if (timerRef.current) clearInterval(timerRef.current);
-      
-      const studentAns = typedAnswer.trim().toLowerCase();
-      const correctAns = question.answer.trim().toLowerCase();
-      
-      const matches = studentAns === correctAns;
-      setIsCorrect(matches);
-      setIsAnswerValidated(true);
-      
-      if (matches) {
-        setScore((prev) => prev + 1);
-      } else {
-        setWrongAnswersCount((prev) => prev + 1);
-      }
+      setWrongAnswersCount((prev) => prev + 1);
+      const optionsArr = parseMcqOptions(question.options);
+      const userAnswerLabel = isMCQ
+        ? optionsArr[selectedMcqOption!] || String(selectedMcqOption)
+        : typedAnswer.trim();
+      const mistakeItem: MistakeQuestionItem = {
+        id: question.id,
+        quizId: selectedQuiz.id,
+        quizTitle: stripEmojis(selectedQuiz.title) || 'Practice Assessment',
+        className: selectedQuiz.className,
+        subject: selectedQuiz.subject?.name || 'General',
+        questionText: question.questionText,
+        imageUrl: question.imageUrl,
+        type: question.type,
+        options: question.options,
+        answer: question.answer,
+        explanation: question.explanation,
+        timeLimit: question.timeLimit,
+        userAnswer: userAnswerLabel,
+        missedAt: new Date().toISOString(),
+      };
+      setMissedInRun((prev) => [...prev, mistakeItem]);
+      setMistakesBank(recordMistakes([mistakeItem]));
     }
-  };
+  }, [isAnswerValidated, selectedQuiz, currentQuestionIdx, selectedMcqOption, typedAnswer, isMistakeMode]);
 
-  const nextQuestion = () => {
-    if (currentQuestionIdx + 1 < selectedQuiz!.questions.length) {
+  const nextQuestion = useCallback(() => {
+    if (!selectedQuiz) return;
+    if (currentQuestionIdx + 1 < selectedQuiz.questions.length) {
       setCurrentQuestionIdx((prev) => prev + 1);
       setTypedAnswer('');
       setSelectedMcqOption(null);
       setIsAnswerValidated(false);
       setIsCorrect(false);
     } else {
-      // Calculate XP
-      const calculatedXp = score * 50;
+      const calculatedXp = Math.max(25, score * 50);
       setEarnedXp(calculatedXp);
+      recordStudyAction(calculatedXp);
 
-      // Persist quiz performance in localStorage for dashboard tracking
       try {
-        if (typeof window !== 'undefined' && selectedQuiz) {
+        if (typeof window !== 'undefined') {
           const attempt = {
             id: selectedQuiz.id + '_' + Date.now(),
             quizId: selectedQuiz.id,
@@ -341,7 +432,46 @@ export default function StudentQuizPage() {
 
       setQuizState('summary');
     }
-  };
+  }, [selectedQuiz, currentQuestionIdx, score]);
+
+  // Keyboard shortcuts during live quiz play (1-4 for MCQ, Enter to submit/advance)
+  useEffect(() => {
+    if (quizState !== 'playing' || !selectedQuiz) return;
+    const question = selectedQuiz.questions[currentQuestionIdx];
+    if (!question) return;
+
+    const handleQuizKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+      if (question.type === 'MCQ' && !isAnswerValidated) {
+        const options = parseMcqOptions(question.options);
+        const keyMap: Record<string, number> = {
+          '1': 0, '2': 1, '3': 2, '4': 3,
+          'a': 0, 'b': 1, 'c': 2, 'd': 3,
+        };
+        const idx = keyMap[e.key.toLowerCase()];
+        if (idx !== undefined && idx < options.length) {
+          e.preventDefault();
+          setSelectedMcqOption(idx);
+          return;
+        }
+      }
+
+      if (e.key === 'Enter') {
+        if (isAnswerValidated) {
+          e.preventDefault();
+          nextQuestion();
+        } else if (question.type === 'MCQ' && selectedMcqOption !== null) {
+          e.preventDefault();
+          validateAnswer();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleQuizKeyDown);
+    return () => window.removeEventListener('keydown', handleQuizKeyDown);
+  }, [quizState, selectedQuiz, currentQuestionIdx, isAnswerValidated, selectedMcqOption, nextQuestion, validateAnswer]);
 
   const restartQuiz = () => {
     startQuiz(selectedQuiz!);
@@ -413,8 +543,9 @@ export default function StudentQuizPage() {
   });
 
   const selectedSubjectId = subjects.find(s => s.name === selectedSubjectFilter)?.id;
+  const normalizeClass = (name: string) => (name || '').toLowerCase().replace(/^class\s*/i, '').trim();
   const filteredChapterOptions = chapters.filter(ch =>
-    (selectedClassFilter !== 'all' ? ch.className === selectedClassFilter : true) &&
+    (selectedClassFilter !== 'all' ? normalizeClass(ch.className) === normalizeClass(selectedClassFilter) : true) &&
     (selectedSubjectId ? ch.subjectId === selectedSubjectId : true)
   );
 
@@ -431,7 +562,7 @@ export default function StudentQuizPage() {
 
   const currentQuestion = selectedQuiz?.questions[currentQuestionIdx];
   const isMCQ = currentQuestion?.type === 'MCQ';
-  const optionsList = (isMCQ && currentQuestion?.options) ? currentQuestion.options.split('|').map(o => o.trim()) : [];
+  const optionsList = isMCQ ? parseMcqOptions(currentQuestion?.options) : [];
 
   return (
     <div className={styles.container}>
@@ -471,6 +602,15 @@ export default function StudentQuizPage() {
               >
                 <FaRegFileAlt size={13} />
                 <span>Board Mocks</span>
+              </button>
+              <button
+                role="tab"
+                aria-selected={mode === 'mistakes'}
+                onClick={() => setMode('mistakes')}
+                className={`${styles.segmentedBtn} ${mode === 'mistakes' ? styles.segmentedBtnActive : ''}`}
+              >
+                <RotateCcw size={13} />
+                <span>Mistakes ({mistakesBank.length})</span>
               </button>
             </div>
 
@@ -577,6 +717,36 @@ export default function StudentQuizPage() {
             </div>
           </div>
 
+          {noticeBanner && (
+            <div className={styles.navBanner} role="status">
+              <div className={styles.navBannerLeft}>
+                <span>{noticeBanner}</span>
+              </div>
+              <button type="button" onClick={() => setNoticeBanner('')} className={styles.clearSegment}>
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          {mistakesBank.length > 0 && mode !== 'mistakes' && (
+            <div className={styles.navBanner}>
+              <div className={styles.navBannerLeft}>
+                <RotateCcw size={15} className={styles.navBannerIcon} style={{ color: 'var(--brand-orange-text)' }} />
+                <span>
+                  You have <strong>{mistakesBank.length}</strong> missed question{mistakesBank.length !== 1 ? 's' : ''} saved in your Mistake Notebook.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => startMistakesReview(mistakesBank)}
+                className={styles.navBannerLink}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}
+              >
+                Practice Missed Questions →
+              </button>
+            </div>
+          )}
+
           {/* Results Count Bar */}
           <div className={styles.resultsBar}>
             <span className={styles.resultsCount}>
@@ -584,6 +754,10 @@ export default function StudentQuizPage() {
                 <>
                   {filteredQuizzes.length} quiz{filteredQuizzes.length !== 1 ? 'zes' : ''} available
                   {search ? ` matching "${search}"` : ''}
+                </>
+              ) : mode === 'mistakes' ? (
+                <>
+                  {mistakesBank.length} missed question{mistakesBank.length !== 1 ? 's' : ''} ready for revision
                 </>
               ) : (
                 <>
@@ -596,7 +770,74 @@ export default function StudentQuizPage() {
 
           {/* Featured Cards Grid */}
           <div className={styles.quizGrid}>
-            {mode === 'chapter-wise' ? (
+            {mode === 'mistakes' ? (
+              mistakesBank.length === 0 ? (
+                <div className={styles.emptyState} style={{ gridColumn: '1 / -1' }}>
+                  <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.85rem', opacity: 0.6 }}>
+                    <FaCheckCircle size={36} style={{ color: '#10b981' }} />
+                  </div>
+                  <h3 className={styles.emptyStateTitle}>No Mistakes Pending Review</h3>
+                  <p className={styles.emptyStateText}>
+                    Questions you miss during chapter quizzes are automatically saved here for targeted revision until you master them.
+                  </p>
+                  <button
+                    onClick={() => setMode('chapter-wise')}
+                    className={styles.btnDownload}
+                    style={{ width: 'auto', padding: '0 1.25rem', margin: '0 auto' }}
+                  >
+                    Browse Chapter Quizzes
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className={styles.navBanner} style={{ gridColumn: '1 / -1', marginBottom: 0 }}>
+                    <div className={styles.navBannerLeft}>
+                      <RotateCcw size={16} style={{ color: 'var(--brand-orange-text)' }} />
+                      <span>Retry all {mistakesBank.length} saved mistake{mistakesBank.length !== 1 ? 's' : ''}. Answering correctly removes them automatically.</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => startMistakesReview(mistakesBank)}
+                      className={styles.btnDownload}
+                      style={{ width: 'auto', padding: '0 1rem' }}
+                    >
+                      <FaPlay size={10} fill="currentColor" /> Start Revision ({mistakesBank.length})
+                    </button>
+                  </div>
+                  {mistakesBank.map((m) => (
+                    <div key={m.id} className={styles.card}>
+                      <div className={styles.cardTop}>
+                        <div className={styles.cardBadges}>
+                          <span className={styles.cardBadge}>{m.subject}</span>
+                          <span className={styles.cardBadge}>{m.quizTitle}</span>
+                        </div>
+                      </div>
+                      <h3 className={styles.cardTitle}>{m.questionText || 'Question prompt'}</h3>
+                      <p className={styles.cardMeta}>
+                        Correct answer: <strong>{resolveCorrectAnswerDisplay({ type: m.type, options: m.options, answer: m.answer })}</strong>
+                      </p>
+                      <div className={styles.cardDivider} />
+                      <div className={styles.cardFooter}>
+                        <div className={styles.cardActions} style={{ width: '100%' }}>
+                          <Link
+                            href={`/ai-tutor?q=${encodeURIComponent(`Explain why "${resolveCorrectAnswerDisplay({ type: m.type, options: m.options, answer: m.answer })}" is the answer to: ${m.questionText || m.quizTitle}`)}`}
+                            className={styles.btnView}
+                          >
+                            <Bot size={13} /> Ask AI Tutor
+                          </Link>
+                          <button
+                            onClick={() => startMistakesReview([m])}
+                            className={styles.btnDownload}
+                          >
+                            <FaPlay size={10} fill="currentColor" /> Retry Question
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </>
+              )
+            ) : mode === 'chapter-wise' ? (
               <>
                 {filteredQuizzes.map((quiz) => {
                   const { color, bg } = getSubjectColor(quiz.subject?.name || '');
@@ -813,17 +1054,28 @@ export default function StudentQuizPage() {
       {quizState === 'playing' && selectedQuiz && currentQuestion && (
         <div className={styles.quizContainer}>
           <div className={styles.quizPanelHeader}>
-            <button 
-              onClick={() => {
-                if (confirm('Are you sure you want to exit? Progress will be lost.')) {
-                  setQuizState('dashboard');
-                }
-              }} 
-              className={styles.exitBtn}
-              style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}
-            >
-              <FaArrowLeft /> Exit
-            </button>
+            {confirmExit ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <button
+                  onClick={() => { setConfirmExit(false); setQuizState('dashboard'); }}
+                  className={styles.exitBtn}
+                  style={{ borderColor: '#ef4444', color: '#ef4444' }}
+                >
+                  Confirm Exit
+                </button>
+                <button onClick={() => setConfirmExit(false)} className={styles.exitBtn}>
+                  Keep Playing
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => setConfirmExit(true)}
+                className={styles.exitBtn}
+                style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}
+              >
+                <FaArrowLeft /> Exit
+              </button>
+            )}
             <div className={styles.timerPill} style={{ borderColor: timeLeft <= 5 ? '#ff4040' : 'var(--surface-border)' }}>
               <FaHourglassHalf style={{ color: timeLeft <= 5 ? '#ff4040' : 'var(--primary)' }} />
               <span style={{ color: timeLeft <= 5 ? '#ff4040' : 'var(--foreground)' }}>
@@ -879,7 +1131,7 @@ export default function StudentQuizPage() {
               <div className={styles.optionsGrid}>
                 {optionsList.map((option, idx) => {
                   const isSelected = selectedMcqOption === idx;
-                  const correctIdx = parseInt(currentQuestion.answer);
+                  const correctIdx = resolveCorrectOptionIndex(currentQuestion);
                   const isCorrectChoice = idx === correctIdx;
                   const isWrongChoice = isSelected && !isCorrectChoice;
 
@@ -1041,18 +1293,50 @@ export default function StudentQuizPage() {
           </div>
 
           <div className={styles.summaryActions}>
-            <button onClick={restartQuiz} className={styles.restartBtn}>
+            {missedInRun.length > 0 && (
+              <>
+                <button
+                  onClick={() => startMistakesReview(missedInRun)}
+                  className={styles.restartBtn}
+                >
+                  <RotateCcw size={15} /> Retry {missedInRun.length} Missed Question{missedInRun.length !== 1 ? 's' : ''}
+                </button>
+                <Link
+                  href={`/ai-tutor?q=${encodeURIComponent(`Help me understand this question from "${selectedQuiz.title}": ${missedInRun[0].questionText || ''} (Correct answer: ${resolveCorrectAnswerDisplay({ type: missedInRun[0].type, options: missedInRun[0].options, answer: missedInRun[0].answer })})`)}`}
+                  className={styles.dashboardBtn}
+                  style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.45rem' }}
+                >
+                  <Bot size={15} /> Ask AI Tutor About Missed Question
+                </Link>
+              </>
+            )}
+            <button onClick={restartQuiz} className={missedInRun.length > 0 ? styles.dashboardBtn : styles.restartBtn}>
               <FaRedo /> Try Again
             </button>
             <button onClick={() => setQuizState('dashboard')} className={styles.dashboardBtn}>
               Return to Arena
             </button>
-            <a href="/dashboard" className={styles.dashboardBtn} style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Link href="/dashboard" className={styles.dashboardBtn} style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
               View Dashboard
-            </a>
+            </Link>
           </div>
         </div>
       )}
     </div>
+  );
+}
+
+export default function StudentQuizPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className={styles.loadingContainer}>
+          <div className={styles.spinner} />
+          <p>Loading dynamic quiz modules...</p>
+        </div>
+      }
+    >
+      <StudentQuizContent />
+    </Suspense>
   );
 }

@@ -32,6 +32,12 @@ import {
 import { useCart } from '@/context/CartContext';
 import ThemeToggle from '@/components/ThemeToggle';
 import {
+  fetchPublicBranding,
+  fetchStudentMe,
+  getCachedStudentMe,
+  invalidateStudentCache,
+} from '@/lib/clientCache';
+import {
   UniversalSearchModal,
   DesktopSearchTrigger,
   MobileSearchTrigger,
@@ -184,24 +190,15 @@ export default function Navbar() {
         }
       } catch { }
     };
-    const fetchBranding = async () => {
-      const cached = sessionStorage.getItem('bb_branding_logo');
-      if (cached) {
-        setSiteLogo(cached);
-        return;
-      }
+    const loadBranding = async () => {
       try {
-        const res = await fetch('/api/admin/branding');
-        if (res.ok) {
-          const data = await res.json();
-          if (data.siteLogo) {
-            setSiteLogo(data.siteLogo);
-            sessionStorage.setItem('bb_branding_logo', data.siteLogo);
-          }
+        const data = await fetchPublicBranding();
+        if (data.siteLogo) {
+          setSiteLogo(data.siteLogo);
         }
       } catch { }
     };
-    fetchBranding();
+    loadBranding();
     checkAnnouncements();
     const onAnnouncementsSeen = () => setHasNewAnnouncement(false);
     window.addEventListener('announcementsSeen', onAnnouncementsSeen);
@@ -212,29 +209,49 @@ export default function Navbar() {
 
   // Auth checking effect (runs on mount, pathname changes, or custom profile update event)
   useEffect(() => {
-    const checkAuth = async () => {
+    const cached = getCachedStudentMe();
+    if (cached) {
+      setAuth(cached);
+    }
+
+    const checkAuth = async (force = false) => {
       try {
-        const res = await fetch('/api/student/me');
-        if (res.ok) {
-          setAuth(await res.json());
-        } else {
-          setAuth({ authenticated: false });
-        }
+        const data = await fetchStudentMe(force);
+        setAuth(data);
       } catch {
         setAuth({ authenticated: false });
       }
     };
-    checkAuth();
-    window.addEventListener('profileUpdated', checkAuth);
+    checkAuth(false);
+    const onProfileUpdated = () => {
+      invalidateStudentCache();
+      checkAuth(true);
+    };
+    window.addEventListener('profileUpdated', onProfileUpdated);
     return () => {
-      window.removeEventListener('profileUpdated', checkAuth);
+      window.removeEventListener('profileUpdated', onProfileUpdated);
     };
   }, [pathname]);
 
   useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 20);
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
+    let rafId = 0;
+    const updateScrolled = () => {
+      rafId = 0;
+      const next = window.scrollY > 20;
+      setScrolled((prev) => (prev === next ? prev : next));
+    };
+
+    const handleScroll = () => {
+      if (rafId !== 0) return;
+      rafId = window.requestAnimationFrame(updateScrolled);
+    };
+
+    updateScrolled();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', handleScroll);
+    };
   }, []);
 
   // Close mega menu and user menu on outside click
@@ -291,6 +308,7 @@ export default function Navbar() {
     await fetch('/api/student/logout', { method: 'POST' });
     document.cookie = "selected_class=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
     localStorage.removeItem('selectedClass');
+    invalidateStudentCache();
     setAuth({ authenticated: false });
     setMenuOpen(false);
     router.push('/login');
@@ -327,6 +345,7 @@ export default function Navbar() {
             className={`${styles.navBtn} ${megaOpen === 'resources' || isResourcesActive() ? styles.navBtnActive : ''}`}
             onClick={() => setMegaOpen(megaOpen === 'resources' ? null : 'resources')}
             aria-expanded={megaOpen === 'resources'}
+            aria-haspopup="menu"
           >
             Resources
             <FaChevronDown className={`${styles.chevron} ${megaOpen === 'resources' ? styles.chevronOpen : ''}`} />
@@ -337,6 +356,7 @@ export default function Navbar() {
             className={`${styles.navBtn} ${megaOpen === 'platform' || isPlatformActive() ? styles.navBtnActive : ''}`}
             onClick={() => setMegaOpen(megaOpen === 'platform' ? null : 'platform')}
             aria-expanded={megaOpen === 'platform'}
+            aria-haspopup="menu"
           >
             Platform
             <FaChevronDown className={`${styles.chevron} ${megaOpen === 'platform' ? styles.chevronOpen : ''}`} />
@@ -359,10 +379,10 @@ export default function Navbar() {
 
           {/* Mega dropdown */}
           {megaOpen && (
-            <div className={`${styles.mega} ${styles.megaOpen}`} role="dialog" aria-label={megaOpen === 'resources' ? 'Resources menu' : 'Platform menu'}>
+            <div className={`${styles.mega} ${styles.megaOpen}`} role="menu" aria-label={megaOpen === 'resources' ? 'Resources menu' : 'Platform menu'}>
               <div className={styles.megaGrid}>
                 {(megaOpen === 'resources' ? resources : platform).map((item) => (
-                  <Link key={item.href} href={item.href} className={styles.megaItem} onClick={() => setMegaOpen(null)}>
+                  <Link key={item.href} href={item.href} className={styles.megaItem} role="menuitem" onClick={() => setMegaOpen(null)}>
                     <div className={styles.megaIcon}>{item.icon}</div>
                     <div>
                       <div className={styles.megaLabel}>
@@ -395,8 +415,8 @@ export default function Navbar() {
                 aria-haspopup="true"
                 aria-label="User account menu"
               >
-                {auth.image ? (
-                  <Image src={auth.image} alt="" width={26} height={26} className={styles.avatarImg} />
+                {auth.image?.trim() ? (
+                  <Image src={auth.image.trim()} alt="" width={26} height={26} className={styles.avatarImg} />
                 ) : (
                   <FaUserCircle className={styles.avatarPlaceholder} />
                 )}
@@ -408,8 +428,8 @@ export default function Navbar() {
                 <div className={styles.userDropdownMenu} role="menu">
                   <div className={styles.userDropdownHeader}>
                     <div className={styles.userDropdownAvatarWrap}>
-                      {auth.image ? (
-                        <Image src={auth.image} alt="" width={38} height={38} className={styles.userDropdownAvatar} />
+                      {auth.image?.trim() ? (
+                        <Image src={auth.image.trim()} alt="" width={38} height={38} className={styles.userDropdownAvatar} />
                       ) : (
                         <FaUserCircle className={styles.userDropdownPlaceholder} />
                       )}
@@ -797,8 +817,8 @@ export default function Navbar() {
             <div className={styles.drawerAccountCard}>
               <div className={styles.drawerAccountHeader}>
                 <div className={styles.drawerAccountAvatar}>
-                  {auth.image ? (
-                    <Image src={auth.image} alt="" width={34} height={34} className={styles.drawerAccountAvatarImg} />
+                  {auth.image?.trim() ? (
+                    <Image src={auth.image.trim()} alt="" width={34} height={34} className={styles.drawerAccountAvatarImg} />
                   ) : (
                     <FaUserCircle className={styles.avatarPlaceholder} style={{ fontSize: '2rem' }} />
                   )}

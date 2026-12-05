@@ -71,12 +71,16 @@
   background: var(--surface);
   text-decoration: none;
   color: var(--foreground);
-  transition: background-color 0.15s ease;
+  transition: background-color 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), transform 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
   position: relative;
 }
 
 .card:hover {
   background: var(--surface-card);
+}
+
+.card:active {
+  transform: scale(0.992);
 }
 
 .card:hover .arrow {

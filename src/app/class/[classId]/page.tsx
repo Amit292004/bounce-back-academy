@@ -13,7 +13,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const classId = decodeURIComponent(rawClassId);
   const upper = classId.toUpperCase();
   const isSkills = ['SKILLS', 'PRACTICAL-SKILLS', 'PRACTICAL SKILLS'].includes(upper);
-  const isSpecial = ['CUET', 'JEE', 'NEET', 'SKILLS', 'PRACTICAL-SKILLS', 'PRACTICAL SKILLS'].includes(upper);
   const displayName = isSkills
     ? 'Practical Skills'
     : upper === 'JEE'
@@ -28,9 +27,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   const isExam = ['CUET', 'JEE', 'NEET'].includes(upper);
   const metaTitle = isSkills
-    ? 'Practical Skills & Tech Competencies | Bounce Back Academy'
+    ? 'Practical Skills & Tech Competencies'
     : isExam
-      ? `${displayName} Competitive Exam Study Material & Practice | Bounce Back Academy`
+      ? `${displayName} Competitive Exam Study Material & Practice`
       : `${displayName} NBSE Study Material, Notes & Question Papers`;
 
   const metaDesc = isSkills

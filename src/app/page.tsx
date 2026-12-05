@@ -15,9 +15,12 @@ import React from 'react';
 import { logger } from '@/lib/logger';
 import type { Metadata } from 'next';
 import { getActiveHeroAd, getActiveHeroAds } from '@/lib/adConfig';
+import { getCachedHeroAds, getCachedHomePublicData } from '@/lib/publicCache';
 
 export const metadata: Metadata = {
-  title: 'Bounce Back Academy | Affordable Quality Education & Skills',
+  title: {
+    absolute: 'Bounce Back Academy | Affordable Quality Education & Skills',
+  },
   description:
     'Free NBSE study notes, past question papers, high-performance video lectures, AI doubt solving, and practical skill courses for Classes 8–12, JEE, NEET, and CUET.',
   alternates: {
@@ -25,18 +28,28 @@ export const metadata: Metadata = {
   },
 };
 
-export const revalidate = 60;
+export const dynamic = 'force-dynamic';
 
 export default async function Home() {
   let userClass: string | null = null;
   let bannerMessage: string | null = null;
+  let initialStats = { users: 0, papers: 0, notes: 0, videos: 0, activeNow: 0 };
+  let initialHeroAds = getActiveHeroAds();
+  let initialHeroAd = getActiveHeroAd();
 
   try {
     const cookieStore = await cookies();
     const token = cookieStore.get('student_token')?.value;
     const selectedClassCookie = cookieStore.get('selected_class')?.value;
 
-    if (token) {
+    if (selectedClassCookie) {
+      const decoded = decodeURIComponent(selectedClassCookie);
+      if (decoded && decoded !== 'Not Selected') {
+        userClass = decoded;
+      }
+    }
+
+    if (!userClass && token) {
       const payload = await verifyToken(token);
       if (payload?.userId) {
         const user = await prisma.user.findUnique({
@@ -49,19 +62,22 @@ export default async function Home() {
       }
     }
 
-    if (!userClass && selectedClassCookie) {
-      const decoded = decodeURIComponent(selectedClassCookie);
-      if (decoded && decoded !== 'Not Selected') {
-        userClass = decoded;
-      }
+    const [publicData, resolvedHeroAds] = await Promise.all([
+      getCachedHomePublicData(),
+      getCachedHeroAds(),
+    ]);
+    bannerMessage = publicData.bannerMessage;
+    initialStats = {
+      users: publicData.users,
+      papers: publicData.papers,
+      notes: publicData.notes,
+      videos: publicData.videos,
+      activeNow: publicData.activeNow,
+    };
+    if (resolvedHeroAds.length > 0) {
+      initialHeroAds = resolvedHeroAds;
+      initialHeroAd = resolvedHeroAds[0];
     }
-
-    const announcementsData = await prisma.announcement.findMany({
-      where: { isActive: true, type: 'BANNER' },
-      orderBy: [{ priority: 'desc' }, { createdAt: 'desc' }],
-      take: 1,
-    });
-    bannerMessage = announcementsData[0]?.message ?? null;
   } catch (error) {
     logger.error('Failed to fetch initial data:', error);
   }
@@ -78,7 +94,7 @@ export default async function Home() {
       )}
 
       {/* ── 1. Hero ── */}
-      <HeroSection userClass={userClass} initialHeroAd={getActiveHeroAd()} initialHeroAds={getActiveHeroAds()} />
+      <HeroSection userClass={userClass} initialHeroAd={initialHeroAd} initialHeroAds={initialHeroAds} initialStats={initialStats} />
 
       {/* ── Separator ── */}
       <div className={styles.sep} />

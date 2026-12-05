@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import ForumClient from './ForumClient';
 
 export const metadata: Metadata = {
-  title: 'Student Forum – NBSE Discussion | Bounce Back Academy',
+  title: 'Student Forum – NBSE Discussion',
   description:
     'Join the Bounce Back Academy student forum. Discuss NBSE topics, share study tips, and get help with Maths, Science and all subjects for Classes 8–12.',
   alternates: { canonical: 'https://bouncebackacademy.vercel.app/forum' },

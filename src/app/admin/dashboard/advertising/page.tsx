@@ -1,11 +1,10 @@
 "use client";
 
-import { useState, useEffect, useRef } from 'react';
+import { useCallback, useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
-import Link from 'next/link';
 import {
   FaWhatsapp, FaUpload, FaSave, FaCheckCircle, FaImage,
-  FaBullhorn, FaUsers, FaTrash, FaRedo, FaLink, FaExternalLinkAlt, FaEye,
+  FaBullhorn, FaUsers, FaTrash, FaRedo, FaLink,
   FaPlus, FaClone, FaClock, FaExclamationTriangle, FaBullseye
 } from 'react-icons/fa';
 
@@ -47,7 +46,6 @@ const DEFAULT_HERO_AD: HeroAdState = {
 export default function AdvertisingPage() {
   const [ads, setAds] = useState<HeroAdState[]>([DEFAULT_HERO_AD]);
   const [selectedAdId, setSelectedAdId] = useState<string>(DEFAULT_HERO_AD.id);
-  const [previewAdIndex, setPreviewAdIndex] = useState<number>(0);
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -61,10 +59,10 @@ export default function AdvertisingPage() {
   const [sentSet, setSentSet] = useState<Set<string>>(new Set());
   const imageInputRef = useRef<HTMLInputElement>(null);
 
-  const showStatus = (msg: string) => {
+  const showStatus = useCallback((msg: string) => {
     setStatusMsg(msg);
     setTimeout(() => setStatusMsg(''), 4500);
-  };
+  }, []);
 
   const activeAd = ads.find(a => a.id === selectedAdId) || ads[0] || DEFAULT_HERO_AD;
 
@@ -79,8 +77,13 @@ export default function AdvertisingPage() {
     });
   };
 
-  const fetchData = async () => {
-    setLoading(true);
+  const fetchData = useCallback(async (showSpinner = true) => {
+    if (showSpinner) {
+      setLoading(true);
+    }
+    if (typeof window !== 'undefined') {
+      setOrigin(window.location.origin);
+    }
     try {
       const [adRes, usersRes] = await Promise.all([
         fetch('/api/ads/active', { cache: 'no-store' }),
@@ -91,7 +94,7 @@ export default function AdvertisingPage() {
         const adData = await adRes.json();
         if (adData) {
           if (Array.isArray(adData.ads) && adData.ads.length > 0) {
-            const list: HeroAdState[] = adData.ads.map((item: any, idx: number) => ({
+            const list: HeroAdState[] = adData.ads.map((item: Partial<HeroAdState>, idx: number) => ({
               id: item.id || `ad-${idx + 1}`,
               imageUrl: item.imageUrl || '',
               link: item.link || '/papers',
@@ -136,14 +139,14 @@ export default function AdvertisingPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [showStatus]);
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      setOrigin(window.location.origin);
-    }
-    fetchData();
-  }, []);
+    const rafId = window.requestAnimationFrame(() => {
+      void fetchData(false);
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [fetchData]);
 
   /* ---------- Add New Advertisement ---------- */
   const handleAddNewAd = () => {
@@ -230,29 +233,27 @@ export default function AdvertisingPage() {
   const handleSaveAd = async () => {
     setSaving(true);
     try {
-      // 1. Save list of ads to /api/ads/active
       const res = await fetch('/api/ads/active', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ads }),
       });
 
-      // 2. Also keep /api/admin/branding updated for WhatsApp & legacy consumers
-      const primary = ads.find(a => a.isActive) || ads[0] || DEFAULT_HERO_AD;
-      await fetch('/api/admin/branding', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          adImageUrl: primary.imageUrl || null,
-          adMessage: JSON.stringify(ads),
-        }),
-      }).catch(() => {});
-
       if (res.ok) {
         try {
           localStorage.setItem('bba_hero_ad_updated', String(Date.now()));
+          if ('BroadcastChannel' in window) {
+            const ch = new BroadcastChannel('bba_ads_sync');
+            ch.postMessage({ type: 'ads-updated', ts: Date.now() });
+            ch.close();
+          }
         } catch {}
-        showStatus(`All ${ads.length} advertisement(s) published live to Homepage!`);
+        const liveWithImageCount = ads.filter(a => a.isActive && a.imageUrl?.trim()).length;
+        if (liveWithImageCount === 0) {
+          showStatus('Saved as Draft — turn on "Live on Homepage" and ensure an image is attached to display on the homepage.');
+        } else {
+          showStatus(`Published ${liveWithImageCount} active advertisement(s) live to Homepage!`);
+        }
       } else {
         showStatus('Failed to save advertisements.');
       }
@@ -340,7 +341,7 @@ export default function AdvertisingPage() {
           </button>
 
           <button
-            onClick={fetchData}
+            onClick={() => void fetchData()}
             title="Refresh"
             type="button"
             style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.65rem 1.1rem', borderRadius: 'var(--radius-sm, 6px)', background: 'var(--surface-highlight)', border: '1px solid var(--surface-border)', color: 'var(--foreground)', cursor: 'pointer', fontWeight: 500, fontSize: '0.9rem' }}
@@ -440,7 +441,6 @@ export default function AdvertisingPage() {
                     key={item.id}
                     onClick={() => {
                       setSelectedAdId(item.id);
-                      setPreviewAdIndex(index);
                     }}
                     style={{
                       minWidth: '220px', maxWidth: '240px', padding: '0.75rem',
@@ -506,16 +506,28 @@ export default function AdvertisingPage() {
                   </span>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', cursor: 'pointer', fontSize: '0.85rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+                  <label
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.45rem',
+                      cursor: 'pointer',
+                      fontSize: '0.82rem',
+                      padding: '0.35rem 0.7rem',
+                      borderRadius: '999px',
+                      background: activeAd.isActive ? 'rgba(16, 185, 129, 0.14)' : 'rgba(245, 158, 11, 0.14)',
+                      border: `1px solid ${activeAd.isActive ? 'rgba(16, 185, 129, 0.4)' : 'rgba(245, 158, 11, 0.4)'}`,
+                    }}
+                  >
                     <input
                       type="checkbox"
                       checked={activeAd.isActive}
                       onChange={e => updateCurrentAd(prev => ({ ...prev, isActive: e.target.checked }))}
-                      style={{ width: '16px', height: '16px', cursor: 'pointer', accentColor: '#10b981' }}
+                      style={{ width: '15px', height: '15px', cursor: 'pointer', accentColor: '#10b981' }}
                     />
-                    <span style={{ fontWeight: 600, color: activeAd.isActive ? '#10b981' : 'var(--foreground)', opacity: activeAd.isActive ? 1 : 0.6 }}>
-                      {activeAd.isActive ? 'Active' : 'Draft'}
+                    <span style={{ fontWeight: 700, color: activeAd.isActive ? '#10b981' : '#f59e0b' }}>
+                      {activeAd.isActive ? 'Live on Homepage' : 'Draft (Hidden)'}
                     </span>
                   </label>
 
@@ -734,7 +746,12 @@ export default function AdvertisingPage() {
                   </label>
                   <select
                     value={activeAd.badgeType}
-                    onChange={e => updateCurrentAd(prev => ({ ...prev, badgeType: e.target.value as any }))}
+                    onChange={e =>
+                      updateCurrentAd(prev => ({
+                        ...prev,
+                        badgeType: e.target.value as HeroAdState['badgeType'],
+                      }))
+                    }
                     style={{
                       width: '100%', padding: '0.55rem 0.85rem',
                       borderRadius: 'var(--radius-sm, 6px)', background: 'var(--surface-highlight)',
@@ -776,6 +793,59 @@ export default function AdvertisingPage() {
                   Open Homepage ↗
                 </a>
               </div>
+
+              {!activeAd.isActive && (
+                <div
+                  style={{
+                    marginBottom: '0.75rem',
+                    padding: '0.65rem 0.9rem',
+                    borderRadius: '10px',
+                    background: 'rgba(245, 158, 11, 0.14)',
+                    border: '1px solid rgba(245, 158, 11, 0.4)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.75rem',
+                    fontSize: '0.8rem',
+                    color: '#fbbf24',
+                  }}
+                >
+                  <span>This ad is currently in Draft mode and hidden from the homepage.</span>
+                  <button
+                    type="button"
+                    onClick={() => updateCurrentAd(prev => ({ ...prev, isActive: true }))}
+                    style={{
+                      padding: '0.35rem 0.75rem',
+                      borderRadius: '6px',
+                      border: 'none',
+                      background: '#10b981',
+                      color: '#052e16',
+                      fontWeight: 700,
+                      fontSize: '0.75rem',
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    Enable Live
+                  </button>
+                </div>
+              )}
+
+              {activeAd.isActive && !activeAd.imageUrl?.trim() && (
+                <div
+                  style={{
+                    marginBottom: '0.75rem',
+                    padding: '0.65rem 0.9rem',
+                    borderRadius: '10px',
+                    background: 'rgba(245, 158, 11, 0.12)',
+                    border: '1px solid rgba(245, 158, 11, 0.35)',
+                    fontSize: '0.8rem',
+                    color: '#fbbf24',
+                  }}
+                >
+                  Upload or paste an image URL above so this ad renders in the homepage carousel.
+                </div>
+              )}
 
               {/* Card Mockup matching PromoCarousel fixed height 435px */}
               <div style={{

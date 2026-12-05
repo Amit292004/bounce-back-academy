@@ -99,14 +99,14 @@ interface PromoCarouselProps {
 }
 
 function buildSlidesFromAds(
-  input?: { ads?: HeroAdData[]; [key: string]: any } | HeroAdData[] | HeroAdData | null,
+  input?: { ads?: HeroAdData[]; [key: string]: unknown } | HeroAdData[] | HeroAdData | null,
   fallbackSlides = DEFAULT_SLIDES
 ): PromoSlide[] {
   let adList: HeroAdData[] = [];
   if (Array.isArray(input)) {
     adList = input;
-  } else if (input && typeof input === 'object' && Array.isArray((input as any).ads)) {
-    adList = (input as any).ads;
+  } else if (input && typeof input === 'object' && 'ads' in input && Array.isArray(input.ads)) {
+    adList = input.ads;
   } else if (input && typeof input === 'object' && (input as HeroAdData).imageUrl) {
     adList = [input as HeroAdData];
   }
@@ -169,31 +169,81 @@ export default function PromoCarousel({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const touchStartXRef = useRef<number | null>(null);
+  const lastAdminSigRef = useRef<string | null>(null);
 
-  // Sync client-side on mount, tab focus, or cross-tab storage changes
+  // Sync client-side after initial paint, plus on tab focus, visibility, or cross-tab sync
   useEffect(() => {
     let isMounted = true;
+    const getAdminSig = (list: PromoSlide[]) =>
+      list
+        .filter((s) => s.id.startsWith('admin-ad-'))
+        .map((s) => `${s.id}:${s.title}:${s.imageUrl || ''}:${s.ctaHref}`)
+        .join('|');
+
+    if (lastAdminSigRef.current === null) {
+      lastAdminSigRef.current = getAdminSig(buildSlidesFromAds(initialAds || initialAd, slides));
+    }
+
     const fetchLatestAd = () => {
       fetch('/api/ads/active', { cache: 'no-store' })
         .then((r) => r.json())
         .then((data) => {
-          if (isMounted) {
-            setAllSlides(buildSlidesFromAds(data, slides));
+          if (!isMounted) return;
+          const nextSlides = buildSlidesFromAds(data, slides);
+          const nextSig = getAdminSig(nextSlides);
+          setAllSlides(nextSlides);
+          if (nextSig !== lastAdminSigRef.current) {
+            lastAdminSigRef.current = nextSig;
+            setCurrentIndex(0);
           }
         })
         .catch(() => {});
     };
 
-    fetchLatestAd();
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        fetchLatestAd();
+      }
+    };
+
+    const hasInitialAds = Array.isArray(initialAds) ? initialAds.length > 0 : Boolean(initialAd);
+    let idleTimer: number | undefined;
+    if (hasInitialAds) {
+      idleTimer = window.setTimeout(fetchLatestAd, 600);
+    } else {
+      fetchLatestAd();
+    }
+
+    let channel: BroadcastChannel | null = null;
+    try {
+      if ('BroadcastChannel' in window) {
+        channel = new BroadcastChannel('bba_ads_sync');
+        channel.onmessage = () => fetchLatestAd();
+      }
+    } catch {}
 
     window.addEventListener('focus', fetchLatestAd);
     window.addEventListener('storage', fetchLatestAd);
+    document.addEventListener('visibilitychange', handleVisibility);
     return () => {
       isMounted = false;
+      if (idleTimer !== undefined) window.clearTimeout(idleTimer);
+      channel?.close();
       window.removeEventListener('focus', fetchLatestAd);
       window.removeEventListener('storage', fetchLatestAd);
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [slides]);
+  }, [slides, initialAds, initialAd]);
+
+  // Preload upcoming slide image so transitions do not flash during image decode
+  useEffect(() => {
+    if (allSlides.length <= 1 || typeof window === 'undefined') return;
+    const nextSlideItem = allSlides[(currentIndex + 1) % allSlides.length];
+    if (nextSlideItem?.imageUrl) {
+      const preloader = new window.Image();
+      preloader.src = nextSlideItem.imageUrl;
+    }
+  }, [currentIndex, allSlides]);
 
   const total = allSlides.length;
 
@@ -287,9 +337,9 @@ export default function PromoCarousel({
         </span>
 
         <span className={styles.slideCounter} aria-label={`Slide ${currentIndex + 1} of ${total}`}>
-          <span>0{currentIndex + 1}</span>
+          <span>{String(currentIndex + 1).padStart(2, '0')}</span>
           <span>/</span>
-          <span>0{total}</span>
+          <span>{String(total).padStart(2, '0')}</span>
         </span>
       </div>
 

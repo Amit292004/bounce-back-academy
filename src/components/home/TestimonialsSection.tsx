@@ -25,36 +25,75 @@ function getInitials(name: string) {
 
 
 
+function formatReviewClass(cls: string) {
+  const trimmed = (cls || '').trim();
+  if (/^\d+$/.test(trimmed)) return `Class ${trimmed}`;
+  return trimmed;
+}
+
 export default function TestimonialsSection() {
-  const [reviews, setReviews] = useState<Review[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [reviews, setReviews] = useState<Review[]>(FALLBACK);
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ name: '', className: '10', quote: '', score: '' });
+  const [form, setForm] = useState({ name: '', className: 'Class 10', quote: '', score: '' });
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
 
-  const fetchReviews = async () => {
-    try {
-      const res = await fetch('/api/reviews');
-      if (res.ok) {
-        const data = await res.json();
-        setReviews(data.length > 0 ? data : FALLBACK);
-      } else {
-        setReviews(FALLBACK);
+  const sanitizeReviews = (list: Review[]): Review[] => {
+    const seen = new Set<string>();
+    const valid = list
+      .filter((r) => {
+        const q = (r.quote || '').trim().replace(/\s+/g, ' ').toLowerCase();
+        if (q.length < 20 || seen.has(q)) return false;
+        seen.add(q);
+        return true;
+      })
+      .map((r) => ({ ...r, className: formatReviewClass(r.className) }));
+
+    if (valid.length < 3) {
+      for (const fb of FALLBACK) {
+        if (valid.length >= 3) break;
+        const q = fb.quote.trim().replace(/\s+/g, ' ').toLowerCase();
+        if (!seen.has(q)) {
+          seen.add(q);
+          valid.push(fb);
+        }
       }
-    } catch {
-      setReviews(FALLBACK);
-    } finally {
-      setLoading(false);
     }
+    return valid;
   };
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { fetchReviews(); }, []);
+  useEffect(() => {
+    let active = true;
+    fetch('/api/reviews')
+      .then((res) => (res.ok ? res.json() : FALLBACK))
+      .then((data) => {
+        if (!active) return;
+        setReviews(sanitizeReviews(Array.isArray(data) ? data : FALLBACK));
+      })
+      .catch(() => {
+        if (active) setReviews(FALLBACK);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!showForm) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowForm(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showForm]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (form.quote.trim().length < 20) {
+      setError('Please write at least 20 characters in your review.');
+      return;
+    }
     setSubmitting(true);
     setError('');
     try {
@@ -65,7 +104,7 @@ export default function TestimonialsSection() {
       });
       if (res.ok) {
         setSubmitted(true);
-        setForm({ name: '', className: '10', quote: '', score: '' });
+        setForm({ name: '', className: 'Class 10', quote: '', score: '' });
       } else {
         const d = await res.json();
         setError(d.error || 'Failed to submit. Try again.');
@@ -113,64 +152,44 @@ export default function TestimonialsSection() {
 
       {/* Review Cards */}
       <div className={styles.grid}>
-        {loading
-          ? [0, 1, 2].map(i => (
-              <div key={i} className={styles.card}>
-                <div style={{ height: '4rem', borderRadius: '6px', background: 'var(--skeleton-base)', marginBottom: '1rem' }} className="skeleton" />
-                <div style={{ height: '1rem', borderRadius: '6px', background: 'var(--skeleton-base)', width: '60%' }} className="skeleton" />
+        {displayed.map((r) => (
+          <div key={r.id} className={styles.card}>
+            {/* Stars */}
+            <div className={styles.stars}>
+              {[1, 2, 3, 4, 5].map(star => (
+                <svg key={star} width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                </svg>
+              ))}
+            </div>
+
+            {/* Quote Text */}
+            <p className={styles.quote}>{r.quote}</p>
+
+            {/* Author Info */}
+            <div className={styles.author}>
+              <div
+                className={styles.avatar}
+                style={{
+                  background: 'var(--foreground)',
+                }}
+              >
+                {getInitials(r.name)}
               </div>
-            ))
-          : displayed.map((r, i) => (
-              <div key={r.id} className={styles.card}>
-                {/* Stars */}
-                <div className={styles.stars}>
-                  {[1, 2, 3, 4, 5].map(star => (
-                    <svg key={star} width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-                    </svg>
-                  ))}
-                </div>
-                
-                {/* Quote Text */}
-                <p className={styles.quote}>{r.quote}</p>
-                
-                {/* Author Info */}
-                <div className={styles.author}>
-                  <div
-                    className={styles.avatar}
-                    style={{
-                      background: 'var(--foreground)',
-                    }}
-                  >
-                    {getInitials(r.name)}
-                  </div>
-                  <div>
-                    <div className={styles.authorName}>{r.name}</div>
-                    <div className={styles.authorMeta}>{r.className}</div>
-                  </div>
-                  {r.score && <div className={styles.score}>{r.score}</div>}
-                </div>
+              <div>
+                <div className={styles.authorName}>{r.name}</div>
+                <div className={styles.authorMeta}>{r.className}</div>
               </div>
-            ))
-        }
+              {r.score && <div className={styles.score}>{r.score}</div>}
+            </div>
+          </div>
+        ))}
       </div>
 
       {/* View All Button */}
       {reviews.length > 3 && (
         <div style={{ textAlign: 'center', marginTop: '3rem' }}>
-          <Link
-            href="/reviews"
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: '0.5rem',
-              padding: '0.75rem 1.5rem', borderRadius: '12px',
-              background: 'var(--surface-card)', color: 'var(--foreground)',
-              fontWeight: 700, fontSize: '0.9rem', border: '1px solid var(--surface-border)',
-              textDecoration: 'none', cursor: 'pointer', transition: 'var(--transition)',
-              boxShadow: 'var(--shadow-sm)'
-            }}
-            onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--surface-border)'; e.currentTarget.style.transform = 'translateY(-2px)'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = 'var(--surface-card)'; e.currentTarget.style.transform = 'translateY(0)'; }}
-          >
+          <Link href="/reviews" className={styles.viewAllBtn}>
             View all {reviews.length} reviews →
           </Link>
         </div>
@@ -180,23 +199,12 @@ export default function TestimonialsSection() {
       {showForm && (
         <div
           onClick={(e) => { if (e.target === e.currentTarget) setShowForm(false); }}
-          style={{
-            position: 'fixed', inset: 0, zIndex: 9999,
-            background: 'rgba(0,0,0,0.55)',
-            backdropFilter: 'blur(6px)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            padding: '1rem',
-          }}
+          className={styles.modalBackdrop}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Share your review"
         >
-          <div style={{
-            background: 'var(--surface)',
-            border: '1px solid var(--surface-border)',
-            borderRadius: '16px',
-            padding: '2rem',
-            width: '100%', maxWidth: '480px',
-            boxShadow: 'var(--shadow-md), var(--shadow-glow-lg)',
-            position: 'relative',
-          }}>
+          <div className={styles.modalCard}>
             {/* Close */}
             <button
               onClick={() => setShowForm(false)}

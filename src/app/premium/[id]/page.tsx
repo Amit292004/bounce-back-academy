@@ -1161,12 +1161,15 @@ export default function PremiumCourseHubPage() {
 
         <div className={premiumStyles.salesSidebar}>
           <div className={`glass-panel ${premiumStyles.pricingCard}`}>
-            {item.imageUrl && (
-              <div className={premiumStyles.cardCoverThumb}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={getDriveImageUrl(item.imageUrl) || ""} alt={item.title} className={premiumStyles.coverImage} />
-              </div>
-            )}
+            {(() => {
+              const coverSrc = getDriveImageUrl(item.imageUrl);
+              return coverSrc ? (
+                <div className={premiumStyles.cardCoverThumb}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={coverSrc} alt={item.title} className={premiumStyles.coverImage} />
+                </div>
+              ) : null;
+            })()}
 
             <div className={premiumStyles.priceRow}>
               <span className={premiumStyles.currentPrice}>₹{item.price}</span>

@@ -22,9 +22,18 @@ import {
   ChevronRight,
   Gauge,
   Plus,
-  Minus
+  Minus,
+  Bookmark,
+  Trash2,
+  FileText
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import {
+  getVideoBookmarks,
+  saveVideoBookmarks,
+  recordStudyAction,
+  type VideoBookmarkItem,
+} from "@/lib/studyProgress";
 import styles from "./PWVideoPlayer.module.css";
 
 export interface LectureChapter {
@@ -76,7 +85,7 @@ export default function PWVideoPlayer({
   className = ""
 }: PWVideoPlayerProps) {
   const youtubeUrl = initialYoutubeUrl || video?.youtubeLink;
-  const title = initialTitle || video?.title || "Physics Wallah Video Lecture";
+  const title = initialTitle || video?.title || "Bounce Back Academy Video Lecture";
   const pdfNotesUrl = initialPdfNotesUrl !== undefined ? initialPdfNotesUrl : video?.pdfUrl;
   const router = useRouter();
   const playerRef = useRef<HTMLDivElement>(null);
@@ -101,9 +110,16 @@ export default function PWVideoPlayer({
   const [showControls, setShowControls] = useState<boolean>(true);
   const [isLocked, setIsLocked] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
-  const [activeDrawer, setActiveDrawer] = useState<"none" | "speed" | "quality" | "chapters" | "shortcuts">("none");
+  const [activeDrawer, setActiveDrawer] = useState<"none" | "speed" | "quality" | "chapters" | "shortcuts" | "bookmarks">("none");
   const [showRemaining, setShowRemaining] = useState<boolean>(false);
   const [speedToast, setSpeedToast] = useState<string | null>(null);
+  const [bookmarks, setBookmarks] = useState<VideoBookmarkItem[]>([]);
+  const [bookmarkNote, setBookmarkNote] = useState<string>("");
+
+  const videoStorageKey = useMemo(() => {
+    if (video?.id) return video.id;
+    return (youtubeUrl || src || title).replace(/[^a-zA-Z0-9_-]/g, "").slice(-40) || "lecture";
+  }, [video?.id, youtubeUrl, src, title]);
 
   // Gesture indicators
   const [rippleLeft, setRippleLeft] = useState<boolean>(false);
@@ -208,15 +224,23 @@ export default function PWVideoPlayer({
     resetControlsTimer();
   }, [sendYouTubeCommand, resetControlsTimer]);
 
-  // Load saved quality preference on mount
+  // Load saved quality preference & video bookmarks after mount (avoids SSR mismatch & cascading renders)
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem("pw_video_quality");
-      if (saved && QUALITY_OPTIONS.includes(saved)) {
-        setQuality(saved);
-      }
-    } catch {}
-  }, []);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      try {
+        const saved = localStorage.getItem("pw_video_quality");
+        if (saved && QUALITY_OPTIONS.includes(saved)) {
+          setQuality(saved);
+        }
+        setBookmarks(getVideoBookmarks(videoStorageKey));
+      } catch {}
+    });
+    return () => {
+      active = false;
+    };
+  }, [videoStorageKey]);
 
   // Change Video Quality Handler
   const changeQuality = useCallback((newQuality: string) => {
@@ -373,12 +397,40 @@ export default function PWVideoPlayer({
 
   const seekTo = useCallback((timeInSeconds: number) => {
     if (isLocked) return;
-    const video = videoRef.current;
-    if (!video) return;
-    video.currentTime = Math.max(0, Math.min(video.duration || 0, timeInSeconds));
-    setCurrentTime(video.currentTime);
+    if (videoRef.current) {
+      videoRef.current.currentTime = Math.max(0, Math.min(videoRef.current.duration || 0, timeInSeconds));
+      setCurrentTime(videoRef.current.currentTime);
+    } else if (youtubeId) {
+      sendYouTubeCommand("seekTo", [Math.max(0, Math.floor(timeInSeconds)), true]);
+      setCurrentTime(Math.max(0, Math.floor(timeInSeconds)));
+    }
     resetControlsTimer();
-  }, [isLocked, resetControlsTimer]);
+  }, [isLocked, youtubeId, sendYouTubeCommand, resetControlsTimer]);
+
+  const handleAddBookmark = useCallback((e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const label = bookmarkNote.trim() || (activeChapter ? `${activeChapter.title} note` : `Study note @ ${formatTime(currentTime)}`);
+    const newEntry: VideoBookmarkItem = {
+      id: `bm_${Date.now()}`,
+      timestamp: Math.floor(currentTime),
+      label,
+      createdAt: new Date().toISOString(),
+    };
+    const next = [newEntry, ...bookmarks];
+    setBookmarks(next);
+    saveVideoBookmarks(videoStorageKey, next);
+    setBookmarkNote("");
+    recordStudyAction(10);
+    if (speedToastTimeoutRef.current) clearTimeout(speedToastTimeoutRef.current);
+    setSpeedToast("Saved study bookmark");
+    speedToastTimeoutRef.current = setTimeout(() => setSpeedToast(null), 1200);
+  }, [bookmarkNote, activeChapter, currentTime, formatTime, bookmarks, videoStorageKey]);
+
+  const handleDeleteBookmark = useCallback((id: string) => {
+    const next = bookmarks.filter((b) => b.id !== id);
+    setBookmarks(next);
+    saveVideoBookmarks(videoStorageKey, next);
+  }, [bookmarks, videoStorageKey]);
 
   const toggleMute = useCallback(() => {
     const video = videoRef.current;
@@ -527,7 +579,7 @@ export default function PWVideoPlayer({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [togglePlay, seekRelative, toggleMute, toggleFullscreen, stepSpeedFaster, stepSpeedSlower]);
 
-  // Navigate to Ask AI Doubt solver with timestamp
+  // Navigate to Ask AI Doubt solver with lecture & timestamp context
   const handleAskDoubtClick = () => {
     if (videoRef.current && isPlaying) {
       videoRef.current.pause();
@@ -535,8 +587,9 @@ export default function PWVideoPlayer({
     if (onAskDoubt) {
       onAskDoubt(currentTime, title);
     } else {
-      const q = encodeURIComponent(`Regarding "${title}" at ${formatTime(currentTime)}: `);
-      router.push(`/ask?doubt=${q}`);
+      const timeContext = currentTime > 0 ? ` at ${formatTime(currentTime)}` : "";
+      const q = encodeURIComponent(`Explain the concept from lecture "${title}"${subtitle ? ` (${subtitle})` : ""}${timeContext}: `);
+      router.push(`/ai-tutor?doubt=${q}`);
     }
   };
 
@@ -658,7 +711,7 @@ export default function PWVideoPlayer({
             )}
             <div className={styles.lectureMeta}>
               <span className={styles.lectureTag}>
-                <span>Physics Wallah</span>
+                <span>Bounce Back Academy</span>
                 {subtitle && <><span>•</span><span>{subtitle}</span></>}
               </span>
               <span className={styles.lectureTitle} title={title}>
@@ -668,11 +721,35 @@ export default function PWVideoPlayer({
           </div>
 
           <div className={styles.topRight}>
+            {pdfNotesUrl && pdfNotesUrl !== "#" && (
+              <a
+                href={pdfNotesUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.badgeBtn}
+                title="Open Lecture Notes PDF"
+                style={{ textDecoration: "none" }}
+              >
+                <FileText size={13} />
+                <span>PDF</span>
+              </a>
+            )}
+
+            {/* Study Bookmarks Drawer Button */}
+            <button
+              className={`${styles.badgeBtn} ${activeDrawer === "bookmarks" ? styles.badgeBtnActive : ""}`}
+              onClick={() => setActiveDrawer(prev => prev === "bookmarks" ? "none" : "bookmarks")}
+              title="Lecture Notes & Bookmarks"
+            >
+              <Bookmark size={13} />
+              <span>Notes{bookmarks.length > 0 ? ` (${bookmarks.length})` : ""}</span>
+            </button>
+
             {/* Ask AI Doubt Button */}
             <button
               className={styles.askDoubtBadge}
               onClick={handleAskDoubtClick}
-              title="Ask AI Doubt about this timestamp"
+              title="Ask AI Doubt about this lecture"
             >
               <Bot size={14} />
               <span>Ask Doubt</span>
@@ -975,6 +1052,65 @@ export default function PWVideoPlayer({
               {quality === q && <Check size={16} />}
             </button>
           ))}
+        </div>
+      )}
+
+      {/* Side Drawer: Lecture Notes & Bookmarks */}
+      {activeDrawer === "bookmarks" && (
+        <div className={styles.sideDrawer} onClick={(e) => e.stopPropagation()}>
+          <div className={styles.drawerHeader}>
+            <div className={styles.drawerTitle}>
+              <Bookmark size={17} color="#f97316" />
+              <span>Lecture Bookmarks</span>
+            </div>
+            <button className={styles.drawerCloseBtn} onClick={() => setActiveDrawer("none")}>
+              <X size={18} />
+            </button>
+          </div>
+          <form onSubmit={handleAddBookmark} className={styles.bookmarkForm}>
+            <input
+              type="text"
+              value={bookmarkNote}
+              onChange={(e) => setBookmarkNote(e.target.value)}
+              placeholder={hasDirectVideo ? `Save note @ ${formatTime(currentTime)}...` : "Save key formula or takeaway..."}
+              className={styles.bookmarkInput}
+            />
+            <button type="submit" className={styles.bookmarkSubmitBtn}>
+              Save
+            </button>
+          </form>
+          <div className={styles.chapterList}>
+            {bookmarks.length === 0 ? (
+              <div className={styles.bookmarkEmpty}>
+                Save key timestamps or revision takeaways while watching so you can jump back before exams.
+              </div>
+            ) : (
+              bookmarks.map((bm) => (
+                <div
+                  key={bm.id}
+                  className={styles.chapterItem}
+                  onClick={() => seekTo(bm.timestamp)}
+                >
+                  <span className={styles.chapterBadge}>{formatTime(bm.timestamp)}</span>
+                  <div className={styles.chapterInfo} style={{ flex: 1 }}>
+                    <span className={styles.chapterName}>{bm.label}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className={styles.drawerCloseBtn}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDeleteBookmark(bm.id);
+                    }}
+                    title="Delete bookmark"
+                    aria-label="Delete bookmark"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
         </div>
       )}
 

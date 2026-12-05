@@ -6,7 +6,7 @@ import AnnouncementsClient, { AnnouncementItem } from './AnnouncementsClient';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Announcements & Official Notices | Bounce Back Academy',
+  title: 'Announcements & Official Notices',
   description:
     'Stay updated with official academic notices, exam routines, study material releases, and platform updates from Bounce Back Academy.',
   alternates: { canonical: 'https://bouncebackacademy.vercel.app/announcements' },

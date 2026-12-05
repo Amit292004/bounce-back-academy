@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDriveDirectUrl } from '@/lib/driveImage';
-import { logger } from '@/lib/logger'
+import { logger } from '@/lib/logger';
+import { validateAllowedMediaUrl } from '@/lib/urlSecurity';
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -13,13 +14,14 @@ export async function GET(request: NextRequest) {
   try {
     // 1. Get the direct Google Drive URL (or check if it is one)
     const convertedUrl = getDriveDirectUrl(targetUrl);
+    const validatedUrl = convertedUrl ? validateAllowedMediaUrl(convertedUrl, request.url) : null;
 
-    if (!convertedUrl) {
-      return new NextResponse('Invalid url', { status: 400 });
+    if (!validatedUrl) {
+      return new NextResponse('Invalid or disallowed url', { status: 400 });
     }
 
     // 2. Fetch the image content directly on the server side
-    const response = await fetch(convertedUrl, {
+    const response = await fetch(validatedUrl.toString(), {
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
       },

@@ -1,28 +1,28 @@
 {
   "id": "ad-1792776949502",
-  "imageUrl": "",
+  "imageUrl": "https://res.cloudinary.com/dd2xxmiif/image/upload/v1796448684/bba_uploads/ChatGPT_Image_Jun_17__2026__02_47_21_AM-1796448669387.png",
   "link": "/papers",
   "title": "Special Board Exam Preparation Pack",
   "description": "10-Year solved question papers with official scoring keys and high-yield revision notes.",
-  "buttonText": "Explore Past Papers",
+  "buttonText": "AI Course",
   "badge": "Special Board Offer",
   "badgeType": "alert",
-  "isActive": false,
+  "isActive": true,
   "order": 0,
-  "updatedAt": "2026-10-23T17:36:06.516Z",
+  "updatedAt": "2026-12-05T05:31:47.737Z",
   "ads": [
     {
       "id": "ad-1792776949502",
-      "imageUrl": "",
+      "imageUrl": "https://res.cloudinary.com/dd2xxmiif/image/upload/v1796448684/bba_uploads/ChatGPT_Image_Jun_17__2026__02_47_21_AM-1796448669387.png",
       "link": "/papers",
       "title": "Special Board Exam Preparation Pack",
       "description": "10-Year solved question papers with official scoring keys and high-yield revision notes.",
-      "buttonText": "Explore Past Papers",
+      "buttonText": "AI Course",
       "badge": "Special Board Offer",
       "badgeType": "alert",
-      "isActive": false,
+      "isActive": true,
       "order": 0,
-      "updatedAt": "2026-10-23T17:36:06.516Z"
+      "updatedAt": "2026-12-05T05:31:47.737Z"
     }
   ]
 }

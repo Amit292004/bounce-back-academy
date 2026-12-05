@@ -31,6 +31,18 @@ import {
 } from "lucide-react";
 
 import { handleDownload } from "@/lib/utils";
+import {
+  evaluateQuizAnswer,
+  parseMcqOptions,
+  resolveCorrectOptionIndex,
+  resolveCorrectAnswerDisplay,
+} from "@/lib/quizScoring";
+import {
+  recordStudyAction,
+  saveLastActivity,
+  recordMistakes,
+  type MistakeQuestionItem,
+} from "@/lib/studyProgress";
 import ClassSwitcherModal from "@/components/layout/ClassSwitcherModal";
 import AddToCartButton from "@/components/cart/AddToCartButton";
 import { FaCreditCard, FaMobileAlt, FaShieldAlt, FaChevronRight } from "react-icons/fa";
@@ -372,16 +384,38 @@ export default function ClassDashboard({
 
   const handleVideoClick = (video: VideoType) => {
     setSelectedVideo(video);
-    if (selectedSubjectId) {
-      const subject = subjects.find(s => s.id === selectedSubjectId);
-      if (subject) {
-        const data = { video, subjectId: subject.id, subjectName: subject.name };
-        setRecentVideo(data);
-        try {
-          localStorage.setItem(`recentVideo_${className}`, JSON.stringify(data));
-        } catch (e) {}
-      }
+    recordStudyAction(20);
+    const subject = selectedSubjectId ? subjects.find(s => s.id === selectedSubjectId) : undefined;
+    saveLastActivity({
+      type: "VIDEO",
+      id: video.id,
+      title: video.title,
+      subtitle: `${displayTitle}${subject ? ` · ${subject.name}` : ""}`,
+      href: `/class/${encodeURIComponent(className)}?tab=study`,
+      className,
+      subject: subject?.name,
+    });
+    if (subject) {
+      const data = { video, subjectId: subject.id, subjectName: subject.name };
+      setRecentVideo(data);
+      try {
+        localStorage.setItem(`recentVideo_${className}`, JSON.stringify(data));
+      } catch (e) {}
     }
+  };
+
+  const handleOpenDoc = (doc: { title: string; viewUrl: string; downloadUrl: string }, docType: "NOTE" | "PAPER" = "NOTE") => {
+    setSelectedDoc(doc);
+    recordStudyAction(15);
+    saveLastActivity({
+      type: docType,
+      id: doc.title,
+      title: doc.title,
+      subtitle: `${displayTitle}${activeSubject ? ` · ${activeSubject.name}` : ""}`,
+      href: `/class/${encodeURIComponent(className)}?tab=study`,
+      className,
+      subject: activeSubject?.name,
+    });
   };
 
   useEffect(() => {
@@ -444,9 +478,11 @@ export default function ClassDashboard({
   // Quiz state
   const [questionIndex, setQuestionIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
+  const [typedQuizAnswer, setTypedQuizAnswer] = useState("");
   const [quizScore, setQuizScore] = useState(0);
   const [quizFinished, setQuizFinished] = useState(false);
   const [quizHistory, setQuizHistory] = useState<Array<{ question: string; selected: string; correct: string; isCorrect: boolean }>>([]);
+  const [quizMissedItems, setQuizMissedItems] = useState<MistakeQuestionItem[]>([]);
 
   useEffect(() => {
     try {
@@ -462,8 +498,10 @@ export default function ClassDashboard({
 
   const toggleComplete = (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    const updated = { ...completedItems, [id]: !completedItems[id] };
+    const markingComplete = !completedItems[id];
+    const updated = { ...completedItems, [id]: markingComplete };
     setCompletedItems(updated);
+    if (markingComplete) recordStudyAction(20);
     try { localStorage.setItem(`completed_${className}`, JSON.stringify(updated)); } catch {}
   };
 
@@ -534,27 +572,89 @@ export default function ClassDashboard({
     setActiveQuiz(quiz);
     setQuestionIndex(0);
     setSelectedOption(null);
+    setTypedQuizAnswer("");
     setQuizScore(0);
     setQuizFinished(false);
     setQuizHistory([]);
+    setQuizMissedItems([]);
   };
 
   const answerQuiz = (opt: string) => {
     if (selectedOption || !activeQuiz) return;
-    setSelectedOption(opt);
     const q = activeQuiz.questions[questionIndex];
-    const correct = opt === q.answer;
-    if (correct) setQuizScore(p => p + 1);
-    setQuizHistory(p => [...p, { question: q.questionText || `Q${questionIndex + 1}`, selected: opt, correct: q.answer, isCorrect: correct }]);
+    if (!q) return;
+    setSelectedOption(opt);
+    const correct = evaluateQuizAnswer(opt, q);
+    const correctDisplay = resolveCorrectAnswerDisplay(q);
+    if (correct) {
+      setQuizScore(p => p + 1);
+    } else {
+      setQuizMissedItems(prev => [
+        ...prev,
+        {
+          id: q.id,
+          quizId: activeQuiz.id,
+          quizTitle: activeQuiz.title,
+          className,
+          subject: activeSubject?.name || displayTitle,
+          questionText: q.questionText,
+          imageUrl: q.imageUrl,
+          type: q.type,
+          options: q.options,
+          answer: q.answer,
+          explanation: q.explanation,
+          timeLimit: q.timeLimit,
+          userAnswer: opt,
+          missedAt: new Date().toISOString(),
+        },
+      ]);
+    }
+    setQuizHistory(p => [
+      ...p,
+      {
+        question: q.questionText || `Q${questionIndex + 1}`,
+        selected: opt,
+        correct: correctDisplay,
+        isCorrect: correct,
+      },
+    ]);
   };
 
   const nextQuestion = () => {
     if (!activeQuiz) return;
     setSelectedOption(null);
+    setTypedQuizAnswer("");
     if (questionIndex + 1 < activeQuiz.questions.length) {
       setQuestionIndex(p => p + 1);
     } else {
       setQuizFinished(true);
+      const total = activeQuiz.questions.length;
+      const earned = Math.max(25, quizScore * 50);
+      recordStudyAction(earned);
+      if (quizMissedItems.length > 0) {
+        recordMistakes(quizMissedItems);
+      }
+      try {
+        const rawHistory = localStorage.getItem("bba_quiz_history");
+        const parsed = rawHistory ? JSON.parse(rawHistory) : [];
+        const attempt = {
+          id: `${activeQuiz.id}_${Date.now()}`,
+          quizId: activeQuiz.id,
+          title: activeQuiz.title,
+          className,
+          subject: activeSubject?.name || displayTitle,
+          score: quizScore,
+          total,
+          percentage: total > 0 ? Math.round((quizScore / total) * 100) : 0,
+          xp: earned,
+          completedAt: new Date().toISOString(),
+        };
+        const updated = [
+          attempt,
+          ...(Array.isArray(parsed) ? parsed.filter((h: any) => h.quizId !== activeQuiz.id) : []),
+        ].slice(0, 15);
+        localStorage.setItem("bba_quiz_history", JSON.stringify(updated));
+      } catch {}
     }
   };
 
@@ -688,6 +788,43 @@ export default function ClassDashboard({
                 </div>
               </div>
             </section>
+
+            {/* Syllabus Mastery Progress Bar */}
+            {stats.total > 0 && (
+              <section
+                aria-label="Class syllabus completion progress"
+                style={{
+                  background: "var(--surface)",
+                  border: "1px solid var(--surface-border)",
+                  borderRadius: "14px",
+                  padding: "1rem 1.25rem",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "0.55rem",
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.86rem", fontWeight: 700 }}>
+                    <CheckCheck size={16} color="var(--brand-orange-text)" />
+                    <span>{displayTitle} Syllabus Progress</span>
+                  </div>
+                  <span style={{ fontSize: "0.8rem", fontWeight: 700, color: "var(--brand-orange-text)" }}>
+                    {stats.completed} / {stats.total} completed ({stats.progress}%)
+                  </span>
+                </div>
+                <div style={{ height: "7px", borderRadius: "999px", background: "var(--surface-highlight)", overflow: "hidden" }}>
+                  <div
+                    style={{
+                      width: `${Math.min(100, stats.progress)}%`,
+                      height: "100%",
+                      borderRadius: "999px",
+                      background: "var(--brand-orange)",
+                      transition: "width 0.3s ease",
+                    }}
+                  />
+                </div>
+              </section>
+            )}
 
             {/* Continue Learning — Only shown if actual progress exists */}
             {recentVideo && (
@@ -1026,7 +1163,7 @@ export default function ClassDashboard({
                             <div
                               key={note.id}
                               className={`${styles.docCard} ${done ? styles.docCardDone : ""}`}
-                              onClick={() => setSelectedDoc({ title: note.title, viewUrl: note.viewUrl, downloadUrl: note.downloadFile })}
+                              onClick={() => handleOpenDoc({ title: note.title, viewUrl: note.viewUrl, downloadUrl: note.downloadFile }, "NOTE")}
                             >
                               <div className={styles.docIcon} style={{ background: "rgba(249,115,22,0.12)", color: "#f97316" }}>
                                 <FileText size={18} />
@@ -1070,7 +1207,7 @@ export default function ClassDashboard({
                             <div
                               key={dpp.id}
                               className={`${styles.docCard} ${done ? styles.docCardDone : ""}`}
-                              onClick={() => setSelectedDoc({ title: dpp.title, viewUrl: dpp.viewUrl, downloadUrl: dpp.downloadFile })}
+                              onClick={() => handleOpenDoc({ title: dpp.title, viewUrl: dpp.viewUrl, downloadUrl: dpp.downloadFile }, "PAPER")}
                             >
                               <div className={styles.docIcon} style={{ background: "rgba(245,158,11,0.1)", color: "#f59e0b" }}>
                                 <BookOpen size={18} />
@@ -1934,50 +2071,95 @@ export default function ClassDashboard({
 
                   <p className={styles.quizQuestion}>{activeQuiz.questions[questionIndex].questionText}</p>
 
-                  <div className={styles.quizOptions}>
-                    {activeQuiz.questions[questionIndex].options?.split("|").map((opt, idx) => {
-                      const letter = String.fromCharCode(65 + idx);
-                      const isSelected = selectedOption === opt;
-                      const isCorrect = opt === activeQuiz.questions[questionIndex].answer;
-                      let cls = styles.quizOption;
-                      if (selectedOption) {
-                        if (isSelected) cls += isCorrect ? ` ${styles.quizOptCorrect}` : ` ${styles.quizOptWrong}`;
-                        else if (isCorrect) cls += ` ${styles.quizOptShow}`;
-                        else cls += ` ${styles.quizOptDim}`;
-                      }
-                      return (
-                        <button key={idx} className={cls} disabled={!!selectedOption} onClick={() => answerQuiz(opt)}>
-                          <span className={styles.quizLetter}>{letter}</span>
-                          <span>{opt}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {selectedOption && (
-                    <>
-                      <div className={`${styles.quizFeedback} ${selectedOption === activeQuiz.questions[questionIndex].answer ? styles.quizFeedbackOk : styles.quizFeedbackWrong}`}>
-                        {selectedOption === activeQuiz.questions[questionIndex].answer ? (
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                            <CheckCircle2 size={16} /> Correct!
-                          </span>
-                        ) : (
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                            <XCircle size={16} /> Wrong — {activeQuiz.questions[questionIndex].answer}
-                          </span>
-                        )}
-                      </div>
-                      {activeQuiz.questions[questionIndex].explanation && (
-                        <div className={styles.quizExplain}>
-                          <strong>Explanation:</strong>
-                          <p>{activeQuiz.questions[questionIndex].explanation}</p>
-                        </div>
-                      )}
-                      <button className={styles.nextBtn} onClick={nextQuestion}>
-                        {questionIndex + 1 === activeQuiz.questions.length ? "Finish" : "Next →"}
-                      </button>
-                    </>
+                  {activeQuiz.questions[questionIndex].imageUrl && (
+                    <div style={{ marginBottom: "1rem", borderRadius: "10px", overflow: "hidden", border: "1px solid var(--surface-border)", background: "rgba(0,0,0,0.12)", display: "flex", justifyContent: "center", padding: "0.5rem" }}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={activeQuiz.questions[questionIndex].imageUrl!}
+                        alt="Question visual"
+                        style={{ maxWidth: "100%", maxHeight: "200px", objectFit: "contain", borderRadius: "6px" }}
+                      />
+                    </div>
                   )}
+
+                  {activeQuiz.questions[questionIndex].type === "MCQ" ? (
+                    <div className={styles.quizOptions}>
+                      {parseMcqOptions(activeQuiz.questions[questionIndex].options).map((opt, idx) => {
+                        const letter = String.fromCharCode(65 + idx);
+                        const qItem = activeQuiz.questions[questionIndex];
+                        const correctIdx = resolveCorrectOptionIndex(qItem);
+                        const isSelected = selectedOption === opt;
+                        const isCorrectOpt = correctIdx >= 0 ? idx === correctIdx : evaluateQuizAnswer(opt, qItem);
+                        let cls = styles.quizOption;
+                        if (selectedOption) {
+                          if (isSelected) cls += isCorrectOpt ? ` ${styles.quizOptCorrect}` : ` ${styles.quizOptWrong}`;
+                          else if (isCorrectOpt) cls += ` ${styles.quizOptShow}`;
+                          else cls += ` ${styles.quizOptDim}`;
+                        }
+                        return (
+                          <button key={idx} className={cls} disabled={!!selectedOption} onClick={() => answerQuiz(opt)}>
+                            <span className={styles.quizLetter}>{letter}</span>
+                            <span>{opt}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (typedQuizAnswer.trim() && !selectedOption) {
+                          answerQuiz(typedQuizAnswer.trim());
+                        }
+                      }}
+                      style={{ display: "flex", gap: "0.5rem", marginBottom: "0.75rem" }}
+                    >
+                      <input
+                        type="text"
+                        value={typedQuizAnswer}
+                        onChange={(e) => setTypedQuizAnswer(e.target.value)}
+                        disabled={!!selectedOption}
+                        placeholder="Type your answer..."
+                        className={styles.formInput}
+                        style={{ flex: 1 }}
+                      />
+                      {!selectedOption && (
+                        <button type="submit" disabled={!typedQuizAnswer.trim()} className={styles.nextBtn} style={{ marginTop: 0, width: "auto", padding: "0 1.25rem" }}>
+                          Check
+                        </button>
+                      )}
+                    </form>
+                  )}
+
+                  {selectedOption && (() => {
+                    const qItem = activeQuiz.questions[questionIndex];
+                    const isAnsCorrect = evaluateQuizAnswer(selectedOption, qItem);
+                    const correctText = resolveCorrectAnswerDisplay(qItem);
+                    return (
+                      <>
+                        <div className={`${styles.quizFeedback} ${isAnsCorrect ? styles.quizFeedbackOk : styles.quizFeedbackWrong}`}>
+                          {isAnsCorrect ? (
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                              <CheckCircle2 size={16} /> Correct!
+                            </span>
+                          ) : (
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                              <XCircle size={16} /> Wrong — Correct answer: {correctText}
+                            </span>
+                          )}
+                        </div>
+                        {qItem.explanation && (
+                          <div className={styles.quizExplain}>
+                            <strong>Explanation:</strong>
+                            <p>{qItem.explanation}</p>
+                          </div>
+                        )}
+                        <button className={styles.nextBtn} onClick={nextQuestion}>
+                          {questionIndex + 1 === activeQuiz.questions.length ? "Finish" : "Next →"}
+                        </button>
+                      </>
+                    );
+                  })()}
                 </>
               ) : (
                 <div className={styles.quizResult}>

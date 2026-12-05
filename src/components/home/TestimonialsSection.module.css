@@ -2,6 +2,8 @@
   padding: 3.75rem 1.5rem;
   max-width: 1200px;
   margin: 0 auto;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 480px;
 }
 
 .head {
@@ -30,7 +32,7 @@
   border: 1px solid var(--surface-border);
   cursor: pointer;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+  transition: background-color 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), border-color 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), transform 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
   white-space: nowrap;
 }
 
@@ -38,6 +40,10 @@
   background: var(--surface-card);
   border-color: color-mix(in srgb, var(--foreground) 25%, transparent);
   transform: translateY(-1px);
+}
+
+.writeReviewBtn:active {
+  transform: scale(0.97);
 }
 
 .writeReviewBtn:focus-visible {
@@ -182,6 +188,75 @@
   color: var(--brand-orange-text);
   flex-shrink: 0;
   letter-spacing: -0.01em;
+}
+
+.viewAllBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.5rem;
+  border-radius: 12px;
+  background: var(--surface-card);
+  color: var(--foreground);
+  font-weight: 700;
+  font-size: 0.9rem;
+  border: 1px solid var(--surface-border);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), transform 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), border-color 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+  box-shadow: var(--shadow-sm);
+}
+
+.viewAllBtn:hover {
+  background: var(--surface-highlight);
+  border-color: color-mix(in srgb, var(--foreground) 24%, transparent);
+  transform: translateY(-1px);
+}
+
+.viewAllBtn:active {
+  transform: scale(0.97);
+}
+
+.modalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(0, 0, 0, 0.58);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  animation: reviewOverlayIn 0.16s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.modalCard {
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: 16px;
+  padding: 2rem;
+  width: 100%;
+  max-width: 480px;
+  box-shadow: var(--shadow-md), var(--shadow-glow-lg);
+  position: relative;
+  animation: reviewCardIn 0.2s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+@keyframes reviewOverlayIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes reviewCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 @media (max-width: 900px) {

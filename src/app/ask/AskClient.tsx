@@ -6,7 +6,6 @@ import Link from 'next/link';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import {
-  Sparkles,
   Bot,
   Send,
   Square,
@@ -41,6 +40,8 @@ import {
   Zap,
   Target
 } from 'lucide-react';
+import { fetchPublicList, fetchStudentMe } from '@/lib/clientCache';
+import { recordStudyAction, saveLastActivity } from '@/lib/studyProgress';
 import styles from './ask.module.css';
 
 interface Message {
@@ -136,60 +137,76 @@ function saveHistory(sessions: SavedSession[]) {
   localStorage.setItem(HISTORY_KEY, JSON.stringify(sessions.slice(0, 25)));
 }
 
+function escapeHtmlEntities(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 /**
- * Publication-grade renderer using KaTeX for formulas and clean markdown for code/text
+ * Publication-grade renderer using KaTeX for formulas and sanitized markdown for code/text
  */
 function renderCleanMarkdown(text: string): string {
-  let out = text;
+  const placeholders: string[] = [];
+  const stashHtml = (html: string) => {
+    const token = `@@BBAHTML${placeholders.length}@@`;
+    placeholders.push(html);
+    return token;
+  };
 
-  // 1. Block math: $$ ... $$
+  // 1. Stash code blocks first so math inside code snippets isn't transformed
+  let out = text.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_m, lang, code) => {
+    const safeLang = escapeHtmlEntities((lang || 'CODE').toUpperCase());
+    const escaped = escapeHtmlEntities(code.trim());
+    return stashHtml(
+      `<div class="${styles.codeBlockContainer}"><div class="${styles.codeBlockHeader}"><span>${safeLang}</span></div><pre class="${styles.codePre}"><code>${escaped}</code></pre></div>`
+    );
+  });
+
+  // 2. Stash inline code
+  out = out.replace(/`([^`\n]+)`/g, (_m, code) => stashHtml(`<code>${escapeHtmlEntities(code)}</code>`));
+
+  // 3. Render & stash block math: $$ ... $$
   out = out.replace(/\$\$([\s\S]*?)\$\$/g, (_match, math) => {
     try {
       const rendered = katex.renderToString(math.trim(), { displayMode: true, throwOnError: false });
-      return `<div class="${styles.katexBlock}">${rendered}</div>`;
+      return stashHtml(`<div class="${styles.katexBlock}">${rendered}</div>`);
     } catch {
-      return `<div class="${styles.katexBlock}"><code>${math.trim()}</code></div>`;
+      return stashHtml(`<div class="${styles.katexBlock}"><code>${escapeHtmlEntities(math.trim())}</code></div>`);
     }
   });
 
-  // 2. Inline math: $ ... $
+  // 4. Render & stash inline math: $ ... $
   out = out.replace(/\$([^\$\n]+)\$/g, (_match, math) => {
     try {
-      return katex.renderToString(math.trim(), { displayMode: false, throwOnError: false });
+      return stashHtml(katex.renderToString(math.trim(), { displayMode: false, throwOnError: false }));
     } catch {
-      return `<span class="${styles.mathExpr}">${math.trim()}</span>`;
+      return stashHtml(`<span class="${styles.mathExpr}">${escapeHtmlEntities(math.trim())}</span>`);
     }
   });
 
-  // 3. Code blocks ```lang ... ```
-  out = out.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_m, lang, code) => {
-    const escaped = code
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
-    return `<div class="${styles.codeBlockContainer}">
-      <div class="${styles.codeBlockHeader}"><span>${(lang || 'CODE').toUpperCase()}</span></div>
-      <pre class="${styles.codePre}"><code>${escaped.trim()}</code></pre>
-    </div>`;
-  });
+  // 5. Escape raw HTML in remaining prose before applying markdown tags
+  out = escapeHtmlEntities(out);
 
-  // 4. Bold & Italic
+  // 6. Bold & Italic
   out = out.replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>');
   out = out.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
   out = out.replace(/\*([^\*\n]+)\*/g, '<em>$1</em>');
 
-  // 5. Inline code
-  out = out.replace(/`([^`\n]+)`/g, '<code>$1</code>');
-
-  // 6. Lists
+  // 7. Lists
   out = out.replace(/^\d+\.\s+(.+)$/gm, '<li class="clean-oli" style="margin-bottom:0.25rem;">$1</li>');
   out = out.replace(/^[-•*]\s+(.+)$/gm, '<li class="clean-uli" style="margin-bottom:0.25rem;">$1</li>');
   out = out.replace(/(<li class="clean-oli">.*?<\/li>\n?)+/g, m => `<ol style="padding-left:1.3rem;margin:0.5rem 0;">${m}</ol>`);
   out = out.replace(/(<li class="clean-uli">.*?<\/li>\n?)+/g, m => `<ul style="padding-left:1.3rem;margin:0.5rem 0;list-style:disc;">${m}</ul>`);
 
-  // 7. Paragraphs
+  // 8. Paragraphs & line breaks
   out = out.replace(/\n\n+/g, '</p><p>');
   out = out.replace(/\n/g, '<br />');
+
+  // 9. Restore sanitized KaTeX/code HTML placeholders
+  out = out.replace(/@@BBAHTML(\d+)@@/g, (_m, idx) => placeholders[Number(idx)] || '');
 
   return `<p>${out}</p>`;
 }
@@ -232,7 +249,7 @@ function AskClientInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const qParam = searchParams.get('q') || searchParams.get('question');
+  const qParam = searchParams.get('q') || searchParams.get('question') || searchParams.get('doubt');
   const classParam = searchParams.get('class');
   const examParam = searchParams.get('exam');
   const subjectParam = searchParams.get('subject');
@@ -253,30 +270,10 @@ function AskClientInner() {
   const [copiedId, setCopiedId] = useState('');
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
 
-  const [subjects, setSubjects] = useState<Subject[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const cached = sessionStorage.getItem('bb_subjects');
-        if (cached) return JSON.parse(cached);
-      } catch {
-        return [];
-      }
-    }
-    return [];
-  });
-  const [history, setHistory] = useState<SavedSession[]>(() => {
-    if (typeof window !== 'undefined') {
-      return loadHistory();
-    }
-    return [];
-  });
+  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [history, setHistory] = useState<SavedSession[]>([]);
   const [historySearch, setHistorySearch] = useState('');
-  const [showHistory, setShowHistory] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return window.innerWidth > 960;
-    }
-    return false;
-  });
+  const [showHistory, setShowHistory] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
@@ -284,6 +281,7 @@ function AskClientInner() {
   const chatEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const streamingRef = useRef<string>('');
   const recognitionRef = useRef<{ stop: () => void } | null>(null);
   const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -302,21 +300,47 @@ function AskClientInner() {
     setIsListening(false);
   }, []);
 
-  // Initialize data
+  // Initialize data cleanly on mount (SSR-safe to avoid hydration mismatch)
   useEffect(() => {
-    fetch('/api/admin/subjects')
-      .then(r => (r.ok ? r.json() : []))
-      .then((data: Subject[]) => {
-        setSubjects(data);
-        sessionStorage.setItem('bb_subjects', JSON.stringify(data));
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      setHistory(loadHistory());
+      if (window.innerWidth > 960) {
+        setShowHistory(true);
+      }
+      if (!classParam) {
+        try {
+          const savedCls = localStorage.getItem('selectedClass');
+          if (savedCls && savedCls !== 'Not Selected') {
+            setSelectedClass(savedCls);
+          }
+        } catch {}
+      }
+    });
+
+    fetchPublicList<Subject>('/api/admin/subjects', 'bb_subjects')
+      .then((data) => {
+        if (active) setSubjects(data);
       })
       .catch(() => {});
 
-    fetch('/api/student/me')
-      .then(r => (r.ok ? r.json() : { authenticated: false }))
-      .then(data => setIsAuthenticated(Boolean(data?.authenticated)))
-      .catch(() => setIsAuthenticated(false));
-  }, []);
+    fetchStudentMe()
+      .then((data) => {
+        if (!active) return;
+        setIsAuthenticated(Boolean(data?.authenticated));
+        if (!classParam && data?.authenticated && data?.class && data.class !== 'Not Selected') {
+          setSelectedClass(data.class);
+        }
+      })
+      .catch(() => {
+        if (active) setIsAuthenticated(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [classParam]);
 
   // Textarea auto-resize
   useEffect(() => {
@@ -494,17 +518,30 @@ function AskClientInner() {
         const freeUsed = parseInt(localStorage.getItem('bba_free_ai_used') || '0', 10);
         if (freeUsed >= 2) {
           setError('Free quota limit reached (2 doubts). Please sign in to continue.');
-          setTimeout(() => router.push('/login?redirect=/ask'), 2500);
+          const targetPath = typeof window !== 'undefined' ? window.location.pathname : '/ai-tutor';
+          setTimeout(() => router.push(`/login?redirect=${encodeURIComponent(targetPath)}`), 2500);
           return;
         }
         localStorage.setItem('bba_free_ai_used', (freeUsed + 1).toString());
       }
+
+      recordStudyAction(15);
+      saveLastActivity({
+        type: 'AI_TUTOR',
+        id: 'ai-tutor-session',
+        title: text.length > 68 ? `${text.slice(0, 68)}...` : text,
+        subtitle: [selectedClass, examType !== 'General' ? examType : 'AI Doubt Solver'].filter(Boolean).join(' · '),
+        href: `/ai-tutor?q=${encodeURIComponent(text)}`,
+        className: selectedClass || undefined,
+        subject: subject || undefined,
+      });
 
       const userMsg: Message = { role: 'user', content: text, timestamp: new Date(), id: uid() };
       const updatedMessages = [...messages, userMsg];
       setMessages(updatedMessages);
       setInput('');
       setIsStreaming(true);
+      streamingRef.current = '';
       setStreamingContent('');
       setError('');
 
@@ -549,18 +586,21 @@ function AskClientInner() {
           const { done, value } = await reader.read();
           if (done) break;
           full += decoder.decode(value, { stream: true });
+          streamingRef.current = full;
           setStreamingContent(full);
         }
 
         setMessages(prev => [...prev, { role: 'assistant', content: full, timestamp: new Date(), id: uid() }]);
+        streamingRef.current = '';
         setStreamingContent('');
       } catch (err: unknown) {
         if (err instanceof Error && err.name === 'AbortError') {
-          if (streamingContent) {
+          if (streamingRef.current) {
             setMessages(prev => [
               ...prev,
-              { role: 'assistant', content: streamingContent + '\n\n*(Generation stopped by user)*', timestamp: new Date(), id: uid() },
+              { role: 'assistant', content: streamingRef.current + '\n\n*(Generation stopped by user)*', timestamp: new Date(), id: uid() },
             ]);
+            streamingRef.current = '';
             setStreamingContent('');
           }
         } else {
@@ -582,7 +622,7 @@ function AskClientInner() {
         textareaRef.current?.focus();
       }
     },
-    [input, isStreaming, messages, examType, subject, difficulty, language, isAuthenticated, router, streamingContent, stopListening]
+    [input, isStreaming, messages, selectedClass, examType, subject, difficulty, language, isAuthenticated, router, stopListening]
   );
 
   // Regenerate latest response
@@ -746,7 +786,7 @@ function AskClientInner() {
       {/* ==================================================================
           MAIN INTERFACE
           ================================================================== */}
-      <main className={styles.main}>
+      <section className={styles.main} aria-label="Bounce Back AI Tutor Workspace">
         {/* Top Bar */}
         <header className={styles.topBar}>
           <div className={styles.topBarLeft}>
@@ -1352,7 +1392,7 @@ function AskClientInner() {
             AI responses should be verified against textbook curricula.
           </div>
         </div>
-      </main>
+      </section>
     </div>
   );
 }

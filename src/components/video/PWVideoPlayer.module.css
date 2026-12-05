@@ -1,4 +1,4 @@
-/* Physics Wallah (PW) Signature Lecture Player Styles */
+/* Bounce Back Academy Lecture Player Styles */
 
 .playerWrapper {
   position: relative;
@@ -314,8 +314,8 @@
 }
 
 .askDoubtBadge {
-  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
-  border: 1px solid rgba(167, 139, 250, 0.4);
+  background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+  border: 1px solid rgba(251, 146, 60, 0.55);
   color: #fff;
   padding: 5px 12px;
   border-radius: 8px;
@@ -325,7 +325,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  box-shadow: 0 2px 10px rgba(249, 115, 22, 0.4);
+  box-shadow: 0 2px 10px rgba(249, 115, 22, 0.35);
   transition: all 0.2s ease;
 }
 
@@ -818,6 +818,52 @@
 
 .chapterDesc {
   font-size: 0.74rem;
+  color: #94a3b8;
+}
+
+.bookmarkForm {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.85rem 1.25rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.bookmarkInput {
+  flex: 1;
+  min-width: 0;
+  padding: 0.45rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+  font-size: 0.8rem;
+  outline: none;
+}
+
+.bookmarkInput:focus {
+  border-color: #f97316;
+}
+
+.bookmarkSubmitBtn {
+  padding: 0.45rem 0.85rem;
+  border-radius: 8px;
+  border: none;
+  background: #f97316;
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.bookmarkSubmitBtn:hover {
+  background: #ea580c;
+}
+
+.bookmarkEmpty {
+  padding: 1.5rem 1.25rem;
+  font-size: 0.8rem;
+  line-height: 1.5;
   color: #94a3b8;
 }
 

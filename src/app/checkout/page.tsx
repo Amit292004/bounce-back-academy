@@ -20,6 +20,7 @@ import {
   ExternalLink,
   MessageSquare,
 } from 'lucide-react';
+import { fetchStudentMe } from '@/lib/clientCache';
 import { logger } from '@/lib/logger';
 
 export default function CheckoutPage() {
@@ -56,17 +57,12 @@ export default function CheckoutPage() {
   useEffect(() => {
     async function checkAuth() {
       try {
-        const res = await fetch('/api/student/me');
-        if (res.ok) {
-          const data = await res.json();
-          if (data && data.user) {
-            setIsAuthenticated(true);
-            setName(data.user.name || '');
-            setEmail(data.user.email || '');
-            setMobile(data.user.mobile || '');
-          } else {
-            setIsAuthenticated(false);
-          }
+        const data = await fetchStudentMe();
+        if (data?.authenticated) {
+          setIsAuthenticated(true);
+          setName(data.name || '');
+          setEmail(data.email || '');
+          setMobile(data.mobile || '');
         } else {
           setIsAuthenticated(false);
         }
@@ -327,7 +323,7 @@ export default function CheckoutPage() {
             <div style={{ marginTop: '0.25rem', fontSize: '0.82rem', color: 'var(--foreground)' }}>
               To enroll directly, please WhatsApp our support team with your student details:
               <a
-                href="https://wa.me/919999999999?text=Hello%20Bounce%20Back%20Academy,%20I%20would%20like%20to%20enroll%20in%20courses"
+                href="https://wa.me/917628024274?text=Hello%20Bounce%20Back%20Academy,%20I%20would%20like%20to%20enroll%20in%20courses"
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{

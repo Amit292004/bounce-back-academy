@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import styles from "./HeroSection.module.css";
 
 export interface RotatingTopic {
@@ -44,6 +44,7 @@ interface AnimatedTitleProps {
 
 export default function AnimatedTitle({ onIndexChange }: AnimatedTitleProps) {
   const [index, setIndex] = useState(0);
+  const prefersReducedMotion = useReducedMotion();
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -64,19 +65,19 @@ export default function AnimatedTitle({ onIndexChange }: AnimatedTitleProps) {
 
   return (
     <span className={styles.animTitleWrapper} aria-live="polite">
-      <AnimatePresence mode="popLayout" initial={false}>
+      <AnimatePresence mode="wait" initial={false}>
         <motion.span
           key={current.id}
           className={styles.dynamicAccent}
           style={{
             color: 'var(--brand-orange)',
           }}
-          initial={{ y: "35%", opacity: 0, filter: "blur(2px)" }}
-          animate={{ y: "0%", opacity: 1, filter: "blur(0px)" }}
-          exit={{ y: "-35%", opacity: 0, filter: "blur(2px)" }}
+          initial={prefersReducedMotion ? { opacity: 0 } : { y: "26%", opacity: 0 }}
+          animate={prefersReducedMotion ? { opacity: 1 } : { y: "0%", opacity: 1 }}
+          exit={prefersReducedMotion ? { opacity: 0 } : { y: "-26%", opacity: 0 }}
           transition={{
-            duration: 0.36,
-            ease: [0.23, 1, 0.32, 1],
+            duration: prefersReducedMotion ? 0.12 : 0.24,
+            ease: [0.22, 1, 0.36, 1],
           }}
         >
           {current.text}

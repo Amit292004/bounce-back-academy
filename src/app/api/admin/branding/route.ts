@@ -25,12 +25,14 @@ export async function POST(request: Request) {
     const existing = await prisma.branding.findFirst();
 
     const cleanData = {
-      siteLogo: data.siteLogo !== undefined ? data.siteLogo : null,
-      adminPhoto: data.adminPhoto !== undefined ? data.adminPhoto : null,
-      whatsappMessage: data.whatsappMessage !== undefined ? data.whatsappMessage : null,
-      whatsappImageUrl: data.whatsappImageUrl !== undefined ? data.whatsappImageUrl : null,
-      adMessage: data.adMessage !== undefined ? data.adMessage : null,
-      adImageUrl: data.adImageUrl !== undefined ? data.adImageUrl : null,
+      siteLogo: data.siteLogo !== undefined ? data.siteLogo : existing?.siteLogo ?? null,
+      adminPhoto: data.adminPhoto !== undefined ? data.adminPhoto : existing?.adminPhoto ?? null,
+      whatsappMessage:
+        data.whatsappMessage !== undefined ? data.whatsappMessage : existing?.whatsappMessage ?? null,
+      whatsappImageUrl:
+        data.whatsappImageUrl !== undefined ? data.whatsappImageUrl : existing?.whatsappImageUrl ?? null,
+      adMessage: data.adMessage !== undefined ? data.adMessage : existing?.adMessage ?? null,
+      adImageUrl: data.adImageUrl !== undefined ? data.adImageUrl : existing?.adImageUrl ?? null,
     };
 
     let branding;

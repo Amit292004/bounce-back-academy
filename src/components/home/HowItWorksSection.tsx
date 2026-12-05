@@ -13,7 +13,7 @@ export default function HowItWorksSection() {
     {
       num: '02',
       title: 'Watch & Master',
-      desc: 'Learn through our high-performance PW Video Player with precision speed steppers (0.25x to 3x), quality selector, lecture chapters, and notes.',
+      desc: 'Learn through our high-performance Academy Video Player with precision speed steppers (0.25x to 3x), quality selector, lecture chapters, and notes.',
       icon: <Play size={20} strokeWidth={1.75} />,
     },
     {

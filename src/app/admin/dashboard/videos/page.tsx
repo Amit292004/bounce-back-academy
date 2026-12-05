@@ -344,7 +344,7 @@ export default function VideosPage() {
                   <div 
                     onClick={() => setPreviewVideo(video)}
                     style={{ position: 'relative', paddingBottom: '56.25%', height: 0, background: '#000', cursor: 'pointer', overflow: 'hidden' }}
-                    title="Click to preview in PW Video Player"
+                    title="Click to preview in Academy Video Player"
                   >
                     <img
                       src={`https://img.youtube.com/vi/${videoId}/hqdefault.jpg`}
@@ -358,7 +358,7 @@ export default function VideosPage() {
                       </div>
                     </div>
                     <span style={{ position: 'absolute', bottom: 8, right: 8, background: 'rgba(9,9,11,0.88)', border: '1px solid rgba(255,255,255,0.16)', color: '#fff', fontSize: '0.65rem', fontWeight: 700, padding: '2px 6px', borderRadius: 4 }}>
-                      PW Player
+                      BBA Player
                     </span>
                   </div>
                 ) : (

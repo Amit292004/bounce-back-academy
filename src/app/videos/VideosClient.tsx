@@ -7,8 +7,14 @@ import { FaYoutube, FaTimes } from 'react-icons/fa';
 import { Play, X, Layers, FileText } from 'lucide-react';
 import PWVideoPlayer from '@/components/video/PWVideoPlayer';
 import InteractionButtons from '@/components/InteractionButtons';
-import styles from './page.module.css';
 import { logger } from '@/lib/logger';
+import { fetchPublicList, fetchStudentMe, getCachedStudentMe } from '@/lib/clientCache';
+import { recordStudyAction, saveLastActivity } from '@/lib/studyProgress';
+import styles from './page.module.css';
+
+const FALLBACK_COURSES: Course[] = [
+  'Class 8', 'Class 9', 'Class 10', 'Class 11', 'Class 12', 'CUET', 'JEE', 'NEET', 'Skills'
+].map((name, i) => ({ id: `fallback-${i}`, name }));
 
 interface Video {
   id: string;
@@ -37,7 +43,7 @@ function VideosContent({ initialVideos = [] }: { initialVideos?: Video[] }) {
   const [videos, setVideos] = useState<Video[]>(initialVideos);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [chapters, setChapters] = useState<Chapter[]>([]);
-  const [courses, setCourses] = useState<Course[]>([]);
+  const [courses, setCourses] = useState<Course[]>(FALLBACK_COURSES);
   const [loading, setLoading] = useState(initialVideos.length === 0);
   const [selectedCategory, setSelectedCategory] = useState(searchParams.get('class') || '');
   const [selectedSubject, setSelectedSubject] = useState(searchParams.get('subject') || '');
@@ -45,6 +51,13 @@ function VideosContent({ initialVideos = [] }: { initialVideos?: Video[] }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authReady, setAuthReady] = useState(initialVideos.length > 0);
   const [activePlayerVideo, setActivePlayerVideo] = useState<Video | null>(null);
+
+  const normalizeClass = (c: string) => (c || '').toLowerCase().replace(/^class\s*/i, '').trim();
+  const resolveClassOption = (rawClass: string, list: Course[]) => {
+    const target = normalizeClass(rawClass);
+    const match = list.find((c) => normalizeClass(c.name) === target);
+    return match ? match.name : rawClass;
+  };
 
   const updateURL = (params: Record<string, string>) => {
     const newParams = new URLSearchParams(searchParams.toString());
@@ -57,73 +70,62 @@ function VideosContent({ initialVideos = [] }: { initialVideos?: Video[] }) {
 
   const fetchMeta = async () => {
     try {
-      const cachedSub = sessionStorage.getItem('bb_subjects');
-      const cachedChap = sessionStorage.getItem('bb_chapters');
-      const cachedCourses = sessionStorage.getItem('bb_courses');
-      if (cachedSub) setSubjects(JSON.parse(cachedSub));
-      if (cachedChap) setChapters(JSON.parse(cachedChap));
-      if (cachedCourses) setCourses(JSON.parse(cachedCourses));
-
-      const [subRes, chapRes, coursesRes] = await Promise.all([
-        fetch('/api/admin/subjects'),
-        fetch('/api/admin/chapters'),
-        fetch('/api/admin/courses')
+      const [subData, chapData, coursesData] = await Promise.all([
+        fetchPublicList<Subject>('/api/admin/subjects', 'bb_subjects'),
+        fetchPublicList<Chapter>('/api/admin/chapters', 'bb_chapters'),
+        fetchPublicList<Course>('/api/admin/courses', 'bb_courses'),
       ]);
-      if (subRes.ok) {
-        const d = await subRes.json();
-        setSubjects(d);
-        sessionStorage.setItem('bb_subjects', JSON.stringify(d));
+      if (subData.length > 0) {
+        setSubjects(subData);
+        const rawSubject = searchParams.get('subject');
+        if (rawSubject) {
+          const matched = subData.find(
+            (s) => s.id === rawSubject || s.name.toLowerCase() === rawSubject.trim().toLowerCase()
+          );
+          if (matched && matched.id !== rawSubject) {
+            setSelectedSubject(matched.id);
+          }
+        }
       }
-      if (chapRes.ok) {
-        const d = await chapRes.json();
-        setChapters(d);
-        sessionStorage.setItem('bb_chapters', JSON.stringify(d));
+      if (chapData.length > 0) setChapters(chapData);
+      const finalCourses = coursesData.length > 0 ? coursesData : FALLBACK_COURSES;
+      if (coursesData.length > 0) {
+        setCourses(coursesData);
+        setSelectedCategory((prev) => (prev ? resolveClassOption(prev, coursesData) : prev));
       }
-      if (coursesRes.ok) {
-        const d = await coursesRes.json();
-        setCourses(d);
-        sessionStorage.setItem('bb_courses', JSON.stringify(d));
-      }
+      return finalCourses;
     } catch (error) {
       logger.error('Failed to fetch metadata:', error);
+      return FALLBACK_COURSES;
     }
   };
 
   // On mount: fetch auth first, set default class, THEN allow video fetch
   useEffect(() => {
-    fetchMeta();
+    let loadedCourses = FALLBACK_COURSES;
+    fetchMeta().then((list) => {
+      loadedCourses = list;
+    });
     (async () => {
       try {
-        const cachedMe = sessionStorage.getItem('bb_student_me');
+        const cachedMe = getCachedStudentMe();
         if (cachedMe) {
-          const data = JSON.parse(cachedMe);
-          setIsAuthenticated(data.authenticated);
-          if (data.authenticated && data.class && !searchParams.get('class') && !selectedCategory) {
-            setSelectedCategory(data.class);
+          setIsAuthenticated(cachedMe.authenticated);
+          if (cachedMe.authenticated && cachedMe.class && cachedMe.class !== 'Not Selected' && !searchParams.get('class') && !selectedCategory) {
+            setSelectedCategory(resolveClassOption(cachedMe.class, loadedCourses));
           }
           setAuthReady(true);
         }
 
-        const res = await fetch('/api/student/me');
-        if (res.ok) {
-          const data = await res.json();
-          sessionStorage.setItem('bb_student_me', JSON.stringify(data));
-          if (!cachedMe) {
-            setIsAuthenticated(data.authenticated);
-            if (data.authenticated && data.class && !searchParams.get('class') && !selectedCategory) {
-              setSelectedCategory(data.class);
-            }
-            setAuthReady(true);
-          }
-        } else if (!cachedMe) {
-          setIsAuthenticated(false);
-          setAuthReady(true);
+        const data = await fetchStudentMe();
+        setIsAuthenticated(data.authenticated);
+        if (data.authenticated && data.class && data.class !== 'Not Selected' && !searchParams.get('class') && !selectedCategory) {
+          setSelectedCategory(resolveClassOption(data.class, loadedCourses));
         }
+        setAuthReady(true);
       } catch {
-        if (!sessionStorage.getItem('bb_student_me')) {
-          setIsAuthenticated(false);
-          setAuthReady(true);
-        }
+        setIsAuthenticated(false);
+        setAuthReady(true);
       }
     })();
   }, []);
@@ -170,9 +172,25 @@ function VideosContent({ initialVideos = [] }: { initialVideos?: Video[] }) {
 
   const currentClassName = selectedCategory;
   const filteredChapters = chapters.filter(ch =>
-    (currentClassName && currentClassName !== 'General' ? ch.className === currentClassName : true) &&
+    (currentClassName && currentClassName !== 'General'
+      ? normalizeClass(ch.className) === normalizeClass(currentClassName)
+      : true) &&
     (selectedSubject ? ch.subjectId === selectedSubject : true)
   );
+
+  const openVideoPlayer = (video: Video) => {
+    setActivePlayerVideo(video);
+    recordStudyAction(20);
+    saveLastActivity({
+      type: 'VIDEO',
+      id: video.id,
+      title: video.title,
+      subtitle: `${video.category}${video.subject ? ` · ${video.subject.name}` : ''}`,
+      href: `/videos?class=${encodeURIComponent(video.category)}${video.subject ? `&subject=${encodeURIComponent(video.subject.id)}` : ''}`,
+      className: video.category,
+      subject: video.subject?.name,
+    });
+  };
 
   const getYoutubeId = (url: string) => {
     const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([^&?/\s]{11})/);
@@ -315,7 +333,7 @@ function VideosContent({ initialVideos = [] }: { initialVideos?: Video[] }) {
                 {/* Interactive High-Def Thumbnail with PW Video Player Launcher */}
                 <div 
                   className={styles.thumbnailContainer}
-                  onClick={() => setActivePlayerVideo(video)}
+                  onClick={() => openVideoPlayer(video)}
                   title={`Play "${video.title}" in Theater Player`}
                 >
                   {thumbUrl ? (
@@ -348,7 +366,7 @@ function VideosContent({ initialVideos = [] }: { initialVideos?: Video[] }) {
                 <div className={styles.cardBody}>
                   <div>
                     <h3 
-                      onClick={() => setActivePlayerVideo(video)}
+                      onClick={() => openVideoPlayer(video)}
                       className={styles.cardTitle}
                       title={video.title}
                     >
@@ -381,7 +399,7 @@ function VideosContent({ initialVideos = [] }: { initialVideos?: Video[] }) {
                     </div>
                     <div className={styles.cardActions}>
                       <button
-                        onClick={() => setActivePlayerVideo(video)}
+                        onClick={() => openVideoPlayer(video)}
                         className={styles.btnDownload}
                         aria-label={`Watch ${video.title}`}
                       >

@@ -1,13 +1,13 @@
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.7);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(0, 0, 0, 0.68);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   z-index: 999;
   display: flex;
   justify-content: flex-end;
-  animation: fadeIn 0.2s ease-out;
+  animation: fadeIn 0.16s ease-out;
 }
 
 @keyframes fadeIn {
@@ -24,9 +24,10 @@
   display: flex;
   flex-direction: column;
   box-shadow: -10px 0 30px rgba(0, 0, 0, 0.7);
-  animation: slideLeft 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: slideLeft 0.24s var(--ease-drawer, cubic-bezier(0.32, 0.72, 0, 1)) forwards;
   position: relative;
   overflow: hidden;
+  will-change: transform;
 }
 
 @keyframes slideLeft {
@@ -73,7 +74,7 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
 }
 
 .closeBtn:hover {
@@ -232,7 +233,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.15s ease;
+  transition: background-color 0.14s ease, color 0.14s ease, opacity 0.14s ease;
 }
 
 .removeBtn:hover {
@@ -289,7 +290,7 @@
   cursor: pointer;
   padding: 0.3rem 0.5rem;
   border-radius: 4px;
-  transition: all 0.15s ease;
+  transition: opacity 0.14s ease, color 0.14s ease;
 }
 
 .clearCartBtn:hover {

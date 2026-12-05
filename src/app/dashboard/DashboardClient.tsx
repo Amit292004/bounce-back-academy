@@ -21,14 +21,38 @@ import {
   Bell,
   LifeBuoy,
   Layers,
+  Flame,
+  RotateCcw,
+  CheckCircle2,
+  Zap,
+  Clock,
 } from 'lucide-react';
 import ClassSwitcherModal from '@/components/layout/ClassSwitcherModal';
+import { fetchStudentMe, getCachedStudentMe } from '@/lib/clientCache';
+import {
+  getStudyActivitySummary,
+  getLastActivity,
+  getMistakes,
+  type ComputedStreakSummary,
+  type LastActivityItem,
+  type MistakeQuestionItem,
+} from '@/lib/studyProgress';
 
 interface StudentData {
   authenticated: boolean;
   name?: string;
   email?: string;
   class?: string;
+}
+
+interface QuizHistoryEntry {
+  id: string;
+  quizId?: string;
+  title: string;
+  score: number;
+  total: number;
+  percentage: number;
+  xp?: number;
 }
 
 function stripEmojis(str?: string): string {
@@ -41,56 +65,53 @@ function stripEmojis(str?: string): string {
 export default function DashboardClient() {
   const router = useRouter();
   const [student, setStudent] = useState<StudentData | null>(null);
-  const [loading, setLoading] = useState(true);
   const [showClassModal, setShowClassModal] = useState(false);
   const [aiQuestion, setAiQuestion] = useState('');
   const [favoritesCount, setFavoritesCount] = useState(0);
-  const [quizHistory, setQuizHistory] = useState<any[]>([]);
+  const [quizHistory, setQuizHistory] = useState<QuizHistoryEntry[]>([]);
   const [mounted, setMounted] = useState(false);
   const [localClass, setLocalClass] = useState<string | null>(null);
+  const [streakSummary, setStreakSummary] = useState<ComputedStreakSummary>(() =>
+    getStudyActivitySummary()
+  );
+  const [lastActivity, setLastActivity] = useState<LastActivityItem | null>(null);
+  const [mistakes, setMistakes] = useState<MistakeQuestionItem[]>([]);
 
   useEffect(() => {
-    setMounted(true);
-    try {
-      if (typeof window !== 'undefined') {
+    let active = true;
+
+    const syncLocalProgress = () => {
+      if (!active) return;
+      setMounted(true);
+      setStreakSummary(getStudyActivitySummary());
+      setLastActivity(getLastActivity());
+      setMistakes(getMistakes());
+      try {
         const stored = localStorage.getItem('selectedClass');
         if (stored) {
           setLocalClass(stored);
         }
-      }
-    } catch {}
+      } catch {}
 
-    const handleClassChange = (e: any) => {
-      if (e?.detail) {
-        setLocalClass(e.detail);
-      } else {
-        const stored = localStorage.getItem('selectedClass');
-        if (stored) setLocalClass(stored);
-      }
-    };
+      try {
+        const cachedFavs = sessionStorage.getItem('bb_favorites');
+        if (cachedFavs) {
+          const parsedFavs = JSON.parse(cachedFavs);
+          const totalCached =
+            (parsedFavs.videos?.length || 0) +
+            (parsedFavs.notes?.length || 0) +
+            (parsedFavs.papers?.length || 0) +
+            (parsedFavs.quizzes?.length || 0);
+          setFavoritesCount(totalCached);
+        }
+      } catch {}
 
-    window.addEventListener('classChanged', handleClassChange);
-    window.addEventListener('profileUpdated', handleClassChange);
-
-    fetch('/api/student/me')
-      .then((res) => res.json())
-      .then((data) => {
-        setStudent(data);
-        setLoading(false);
-      })
-      .catch(() => {
-        setStudent({ authenticated: false });
-        setLoading(false);
-      });
-
-    // Check quiz history from localStorage
-    try {
-      if (typeof window !== 'undefined') {
+      try {
         const rawHistory = localStorage.getItem('bba_quiz_history');
         if (rawHistory) {
           const parsed = JSON.parse(rawHistory);
           if (Array.isArray(parsed)) {
-            const sanitized = parsed.map((item: any) => ({
+            const sanitized = parsed.map((item: QuizHistoryEntry) => ({
               ...item,
               title: stripEmojis(item.title) || 'Practice Assessment',
             }));
@@ -98,17 +119,62 @@ export default function DashboardClient() {
             localStorage.setItem('bba_quiz_history', JSON.stringify(sanitized));
           }
         }
-      }
-    } catch {}
+      } catch {}
+    };
 
-    // Check favorites count
+    Promise.resolve().then(syncLocalProgress);
+
+    const handleClassChange = (e: Event) => {
+      const detail = (e as CustomEvent<string>)?.detail;
+      if (detail) {
+        setLocalClass(detail);
+      } else {
+        try {
+          const stored = localStorage.getItem('selectedClass');
+          if (stored) setLocalClass(stored);
+        } catch {}
+      }
+    };
+
+    const handleProgressUpdate = () => {
+      setStreakSummary(getStudyActivitySummary());
+      setLastActivity(getLastActivity());
+      setMistakes(getMistakes());
+    };
+
+    window.addEventListener('classChanged', handleClassChange);
+    window.addEventListener('profileUpdated', handleClassChange);
+    window.addEventListener('bba_progress_updated', handleProgressUpdate);
+
+    const cached = getCachedStudentMe();
+    if (cached) {
+      Promise.resolve().then(() => {
+        if (!active) return;
+        setStudent(cached);
+      });
+    }
+
+    fetchStudentMe()
+      .then((data) => {
+        if (!active) return;
+        setStudent(data);
+      })
+      .catch(() => {
+        if (!active) return;
+        setStudent({ authenticated: false });
+      });
+
+    // Check favorites count from server
     fetch('/api/interactions/favorites')
       .then((res) => {
         if (res.ok) return res.json();
         return null;
       })
       .then((favData) => {
-        if (favData) {
+        if (favData && active) {
+          try {
+            sessionStorage.setItem('bb_favorites', JSON.stringify(favData));
+          } catch {}
           const total =
             (favData.videos?.length || 0) +
             (favData.notes?.length || 0) +
@@ -120,8 +186,10 @@ export default function DashboardClient() {
       .catch(() => {});
 
     return () => {
+      active = false;
       window.removeEventListener('classChanged', handleClassChange);
       window.removeEventListener('profileUpdated', handleClassChange);
+      window.removeEventListener('bba_progress_updated', handleProgressUpdate);
     };
   }, []);
 
@@ -196,10 +264,123 @@ export default function DashboardClient() {
         </div>
       </div>
 
+      {/* ── Study Streak & Daily Goal Strip ── */}
+      {mounted && (
+        <section className={styles.momentumStrip} aria-label="Study streak and daily goal">
+          <div className={styles.momentumLeft}>
+            <div className={styles.streakBadge}>
+              <Flame size={18} className={styles.streakFlame} />
+              <div>
+                <div className={styles.streakValue}>
+                  {streakSummary.currentStreak} Day{streakSummary.currentStreak === 1 ? '' : 's'} Streak
+                </div>
+                <div className={styles.streakSub}>
+                  Best: {streakSummary.longestStreak} day{streakSummary.longestStreak === 1 ? '' : 's'} &bull; {streakSummary.totalXp.toLocaleString()} XP
+                </div>
+              </div>
+            </div>
+
+            <div className={styles.weekDaysRow} aria-label="Last 7 days activity">
+              {streakSummary.weekDays.map((day) => (
+                <div key={day.date} className={styles.weekDayCell} title={`${day.date}${day.active ? ' (Studied)' : ''}`}>
+                  <span
+                    className={`${styles.weekDayDot} ${day.active ? styles.weekDayDotActive : ''} ${
+                      day.isToday ? styles.weekDayDotToday : ''
+                    }`}
+                  >
+                    {day.active && <CheckCircle2 size={11} />}
+                  </span>
+                  <span className={styles.weekDayLabel}>{day.label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className={styles.dailyGoalBox}>
+            <div className={styles.dailyGoalTop}>
+              <span className={styles.dailyGoalTitle}>
+                <Zap size={14} style={{ color: 'var(--brand-orange-text)' }} /> Daily Study Goal
+              </span>
+              <span className={styles.dailyGoalCount}>
+                {Math.min(streakSummary.dailyActionsToday, streakSummary.dailyGoal)} / {streakSummary.dailyGoal} actions
+              </span>
+            </div>
+            <div className={styles.dailyGoalBarTrack}>
+              <div
+                className={styles.dailyGoalBarFill}
+                style={{
+                  width: `${Math.min(
+                    100,
+                    Math.round((streakSummary.dailyActionsToday / Math.max(1, streakSummary.dailyGoal)) * 100)
+                  )}%`,
+                }}
+              />
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ── Resume Where You Left Off ── */}
+      {mounted && (
+        <section className={styles.resumeBanner} aria-label="Resume recent study session">
+          {lastActivity ? (
+            <Link href={lastActivity.href} className={styles.resumeCard}>
+              <div className={styles.resumeIconBox}>
+                {lastActivity.type === 'VIDEO' ? (
+                  <VideoIcon size={18} />
+                ) : lastActivity.type === 'NOTE' ? (
+                  <FileText size={18} />
+                ) : lastActivity.type === 'PAPER' ? (
+                  <BookOpen size={18} />
+                ) : lastActivity.type === 'QUIZ' ? (
+                  <Trophy size={18} />
+                ) : (
+                  <Bot size={18} />
+                )}
+              </div>
+              <div className={styles.resumeBody}>
+                <div className={styles.resumeEyebrowRow}>
+                  <span className={styles.resumeEyebrow}>
+                    <Clock size={11} /> Resume {lastActivity.type === 'AI_TUTOR' ? 'AI Doubt Session' : lastActivity.type.toLowerCase()}
+                  </span>
+                  {lastActivity.subtitle && <span className={styles.resumeMeta}>{lastActivity.subtitle}</span>}
+                </div>
+                <div className={styles.resumeTitle}>{lastActivity.title}</div>
+              </div>
+              <span className={styles.resumeAction}>
+                Resume <ArrowRight size={14} />
+              </span>
+            </Link>
+          ) : (
+            <Link
+              href={selectedClass ? `/class/${encodeURIComponent(selectedClass)}?tab=study` : '/library'}
+              className={styles.resumeCard}
+            >
+              <div className={styles.resumeIconBox}>
+                <Sparkles size={18} />
+              </div>
+              <div className={styles.resumeBody}>
+                <div className={styles.resumeEyebrowRow}>
+                  <span className={styles.resumeEyebrow}>Recommended Next Step</span>
+                </div>
+                <div className={styles.resumeTitle}>
+                  {selectedClass
+                    ? `Start ${displayClassName} chapters, video lectures & past papers`
+                    : 'Choose your class or search notes, papers & video lectures'}
+                </div>
+              </div>
+              <span className={styles.resumeAction}>
+                Start Learning <ArrowRight size={14} />
+              </span>
+            </Link>
+          )}
+        </section>
+      )}
+
       {/* ── Quick Stats & Curriculum Jumps ── */}
       <div className={styles.statsRow}>
         <Link
-          href={selectedClass ? `/class/${encodeURIComponent(selectedClass)}` : '/#classes'}
+          href={selectedClass ? `/class/${encodeURIComponent(selectedClass)}` : '/#class-finder'}
           className={styles.statCard}
         >
           <div className={styles.statTop}>
@@ -308,7 +489,7 @@ export default function DashboardClient() {
 
           <div className={styles.cardGrid}>
             <Link
-              href={selectedClass ? `/class/${encodeURIComponent(selectedClass)}` : '/#classes'}
+              href={selectedClass ? `/class/${encodeURIComponent(selectedClass)}` : '/#class-finder'}
               className={styles.studyCard}
             >
               <div className={styles.cardTop}>
@@ -353,7 +534,7 @@ export default function DashboardClient() {
                 </div>
                 <span className={styles.cardBadge}>Video Lessons</span>
               </div>
-              <h3 className={styles.cardTitle}>PW Video Lectures</h3>
+              <h3 className={styles.cardTitle}>HD Video Lectures</h3>
               <p className={styles.cardMeta}>
                 High-yield video lessons with precision speed control, lecture chapters, and notes.
               </p>
@@ -427,6 +608,52 @@ export default function DashboardClient() {
                 <Link href="/quiz" className={styles.btnTakeQuiz}>
                   <Play size={12} />
                   <span>Take a Quiz</span>
+                </Link>
+              </div>
+            )}
+          </div>
+
+          {/* Mistake Review & Weak Areas Widget */}
+          <div className={styles.sideWidget} style={{ marginTop: '1.5rem' }}>
+            <div className={styles.sideWidgetHeader}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                <RotateCcw size={16} style={{ color: 'var(--brand-orange-text)' }} />
+                <h2 className={styles.sideWidgetTitle}>Mistake Notebook</h2>
+              </div>
+              <Link href="/quiz?mode=mistakes" className={styles.sideWidgetLink}>
+                Review All ({mistakes.length}) &rarr;
+              </Link>
+            </div>
+
+            {mistakes.length > 0 ? (
+              <div className={styles.quizList}>
+                {mistakes.slice(0, 2).map((m) => (
+                  <div key={m.id} className={styles.quizHistoryItem}>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div className={styles.quizTitleText}>{m.questionText || m.quizTitle}</div>
+                      <div className={styles.quizMetaText}>
+                        {m.subject} &bull; {m.quizTitle}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+                <Link
+                  href="/quiz?mode=mistakes"
+                  className={styles.btnTakeQuiz}
+                  style={{ width: '100%', justifyContent: 'center', marginTop: '0.25rem' }}
+                >
+                  <Play size={12} />
+                  <span>Practice Missed Questions ({mistakes.length})</span>
+                </Link>
+              </div>
+            ) : (
+              <div className={styles.emptyQuizBox}>
+                <p className={styles.emptyQuizText}>
+                  No missed questions queued. Any quiz questions you miss will appear here for focused revision.
+                </p>
+                <Link href="/quiz" className={styles.btnTakeQuiz}>
+                  <Play size={12} />
+                  <span>Practice Arena</span>
                 </Link>
               </div>
             )}

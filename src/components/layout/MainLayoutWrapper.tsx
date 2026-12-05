@@ -1,16 +1,17 @@
 "use client";
 
-import React, { useEffect } from 'react';
+import React, { Suspense, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import Navbar from './Navbar';
 import Footer from './Footer';
 import SignupReminder from './SignupReminder';
 import GlobalBottomNav from './GlobalBottomNav';
+import RouteProgressBar from './RouteProgressBar';
 
 export default function MainLayoutWrapper({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isAdminRoute = pathname?.startsWith('/admin');
-  const isAskRoute = pathname === '/ask';
+  const isAskRoute = pathname === '/ask' || pathname === '/ai-tutor';
   const isAuthRoute =
     pathname === '/login' ||
     pathname === '/register' ||
@@ -48,6 +49,9 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
 
   return (
     <>
+      <Suspense fallback={null}>
+        <RouteProgressBar />
+      </Suspense>
       {!hideLayout && <Navbar />}
       <main 
         className={showGlobalBottomNav ? "global-mobile-padded" : ""} 

@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import LibraryClient from './LibraryClient';
 
 export const metadata: Metadata = {
-  title: 'Study Library & Universal Catalog | Bounce Back Academy',
+  title: 'Study Library & Universal Catalog',
   description:
     'Search and discover all free and verified NBSE study notes, question papers, video lectures, and online quizzes.',
   alternates: {

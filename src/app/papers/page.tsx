@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
-import prisma from '@/lib/prisma';
+import { getCachedInitialPapers } from '@/lib/publicCache';
 import PapersClient from './PapersClient';
 
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Free NBSE Question Papers – Classes 8–12 | Bounce Back Academy',
+  title: 'Free NBSE Question Papers – Classes 8–12',
   description:
     'Download free NBSE past question papers for Class 8, 9, 10, 11 & 12. Previous year papers for Maths, Science, English and all subjects.',
   alternates: { canonical: 'https://bouncebackacademy.vercel.app/papers' },
@@ -19,15 +19,6 @@ export const metadata: Metadata = {
 };
 
 export default async function PapersPage() {
-  let initialPapers: any[] = [];
-  try {
-    initialPapers = await prisma.questionPaper.findMany({
-      include: { subject: true, year: true, chapter: true },
-      orderBy: { createdAt: 'desc' },
-      take: 50,
-    });
-  } catch {
-    // DB unavailable during build — client will fetch on mount
-  }
+  const initialPapers = await getCachedInitialPapers();
   return <PapersClient initialPapers={initialPapers} />;
 }

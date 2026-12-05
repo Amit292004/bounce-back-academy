@@ -160,9 +160,9 @@ export const FAQS: FaqItem[] = [
   {
     id: 'ex-player',
     category: 'exams',
-    q: 'What is the PW Video Player and how does it help studying?',
-    a: 'The PW Video Player is our custom lecture experience built specifically for distraction-free learning. It offers precise slower and faster playback speed steppers (0.25x to 3.0x), custom quality selection, timeline chapter markers, screen locking to prevent accidental touches while writing notes, and downloadable lecture notes.',
-    keywords: ['pw video player', 'video player', 'lectures', 'playback speed', 'timeline', 'screen lock', 'distraction free'],
+    q: 'What is the Academy Video Player and how does it help studying?',
+    a: 'The Academy Video Player is our custom lecture experience built specifically for distraction-free learning. It offers precise slower and faster playback speed steppers (0.25x to 3.0x), custom quality selection, timeline chapter markers, screen locking to prevent accidental touches while writing notes, and downloadable lecture notes.',
+    keywords: ['academy video player', 'video player', 'lectures', 'playback speed', 'timeline', 'screen lock', 'distraction free'],
   },
 
   // ── 5. AI Tutor ──

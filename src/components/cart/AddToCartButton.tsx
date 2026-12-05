@@ -84,7 +84,7 @@ export default function AddToCartButton({
         <button
           type="button"
           onClick={handleClick}
-          className={`${styles.cartBtn} ${getVariantClass()}`}
+          className={`${styles.cartBtn} ${variant === 'secondary' ? styles.variantSecondary : styles.variantPrimary} ${getVariantClass()}`}
           disabled={animating}
           aria-label={`Add ${course.title} to cart`}
         >

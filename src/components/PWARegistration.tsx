@@ -8,9 +8,6 @@ export default function PWARegistration() {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker
         .register('/sw.js')
-        .then((registration) => {
-          console.log('Service Worker registered with scope:', registration.scope);
-        })
         .catch((error) => {
           logger.error('Service Worker registration failed:', error);
         });

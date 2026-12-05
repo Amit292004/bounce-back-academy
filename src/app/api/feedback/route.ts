@@ -1,10 +1,19 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { requireAdminResponse } from '@/lib/adminAuth';
+import { checkRateLimit } from '@/lib/rateLimit';
 
 // Fix #18: Add input length validation to prevent oversized payloads
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
+  const limited = await checkRateLimit(request, 10, 600);
+  if (limited) return limited;
+
   try {
-    const { name, className, message } = await request.json();
+    const body = await request.json();
+    const name = typeof body?.name === 'string' ? body.name.trim() : '';
+    const className = typeof body?.className === 'string' ? body.className.trim() : '';
+    const message = typeof body?.message === 'string' ? body.message.trim() : '';
+
     if (!name || !className || !message) {
       return NextResponse.json({ error: 'All fields are required' }, { status: 400 });
     }
@@ -22,6 +31,9 @@ export async function POST(request: Request) {
 }
 
 export async function GET() {
+  const unauthorized = await requireAdminResponse();
+  if (unauthorized) return unauthorized;
+
   try {
     const feedbacks = await prisma.feedback.findMany({
       orderBy: { createdAt: 'desc' }

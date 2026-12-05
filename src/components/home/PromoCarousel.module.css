@@ -115,13 +115,13 @@
   justify-content: center;
   min-height: 0;
   overflow: hidden;
-  animation: fadeInSlide 0.32s ease;
+  animation: fadeInSlide 0.24s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 @keyframes fadeInSlide {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(5px);
   }
   to {
     opacity: 1;
@@ -148,21 +148,21 @@
 
 .adImageBackdrop {
   position: absolute;
-  inset: -15px;
+  inset: -12px;
   background-size: cover;
   background-position: center;
-  filter: blur(24px) brightness(0.32) saturate(1.25);
+  filter: blur(12px) brightness(0.32) saturate(1.2);
   opacity: 0.65;
   pointer-events: none;
-  transform: scale(1.1);
+  transform: scale(1.06);
 }
 
 .adImage {
   z-index: 1;
   object-fit: contain !important;
   object-position: center;
-  transition: transform 0.3s ease;
-  filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.45));
+  transition: transform 0.24s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.4));
 }
 
 .adImageContainer:hover .adImage {
@@ -280,7 +280,7 @@
   font-size: 0.88rem;
   font-weight: 600;
   text-decoration: none;
-  transition: opacity 0.15s ease, transform 0.15s ease;
+  transition: opacity 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), transform 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
   letter-spacing: -0.01em;
   box-shadow: 0 2px 8px rgba(0,0,0,0.15);
   white-space: nowrap;
@@ -290,6 +290,10 @@
   opacity: 0.92;
   transform: translateX(2px);
   color: var(--background);
+}
+
+.ctaButton:active {
+  transform: scale(0.97);
 }
 
 .navControls {
@@ -314,7 +318,7 @@
   border: none;
   padding: 0;
   cursor: pointer;
-  transition: background-color 0.15s ease, width 0.15s ease;
+  transition: background-color 0.16s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), width 0.18s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .dotActive {
@@ -335,7 +339,7 @@
   color: var(--foreground);
   opacity: 0.75;
   cursor: pointer;
-  transition: opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+  transition: opacity 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), background-color 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), border-color 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), transform 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
   padding: 0;
 }
 
@@ -344,6 +348,10 @@
   background: var(--surface-card);
   border-color: color-mix(in srgb, var(--foreground) 24%, transparent);
   transform: translateY(-1px);
+}
+
+.arrowButton:active {
+  transform: scale(0.94);
 }
 
 /* ─── Mobile Responsiveness (Fixed consistent height on mobile too) ─── */

@@ -142,7 +142,7 @@ export default function RootLayout({
   ]);
 
   return (
-    <html lang="en" className={`${inter.variable} dark`} suppressHydrationWarning>
+    <html lang="en" className={`${inter.variable} dark`} data-scroll-behavior="smooth" suppressHydrationWarning>
       <head />
       <body>
         {/* Theme init: runs before hydration to avoid flash of wrong colour scheme */}

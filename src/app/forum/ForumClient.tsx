@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { FaComments, FaSearch, FaPlus, FaChevronUp, FaUserCircle, FaTag, FaChevronLeft, FaPaperPlane, FaTimes, FaCommentDots, FaEdit } from 'react-icons/fa';
+import { fetchStudentMe, getCachedStudentMe, type StudentMeResponse } from '@/lib/clientCache';
 import styles from './page.module.css';
 
 interface ForumReply {
@@ -39,7 +40,7 @@ export default function ForumClient() {
   const [posts, setPosts] = useState<ForumPost[]>([]);
   const [activeCategory, setActiveCategory] = useState<string>('All Topics');
   const [searchQuery, setSearchQuery] = useState('');
-  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [currentUser, setCurrentUser] = useState<StudentMeResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isDetailLoading, setIsDetailLoading] = useState(false);
   
@@ -57,13 +58,11 @@ export default function ForumClient() {
 
   // Fetch current user
   useEffect(() => {
-    const fetchUser = async () => {
-      try {
-        const res = await fetch('/api/student/me');
-        if (res.ok) setCurrentUser(await res.json());
-      } catch {}
-    };
-    fetchUser();
+    const cached = getCachedStudentMe();
+    if (cached) setCurrentUser(cached);
+    fetchStudentMe()
+      .then((data) => setCurrentUser(data))
+      .catch(() => setCurrentUser({ authenticated: false }));
   }, []);
 
   const fetchPosts = async () => {
@@ -122,10 +121,12 @@ export default function ForumClient() {
   // Upvote Post
   const handleUpvote = async (postId: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!currentUser) {
-      window.location.href = '/login';
+    if (!currentUser?.authenticated) {
+      window.location.href = '/login?redirect=/forum';
       return;
     }
+
+    const userKey = currentUser.id || currentUser.email || '';
 
     try {
       const res = await fetch(`/api/forum/posts/${postId}/upvote`, { method: 'POST' });
@@ -138,8 +139,8 @@ export default function ForumClient() {
             if (!prev) return prev;
             const updatedUpvotes = data.upvoted ? prev.upvotes + 1 : prev.upvotes - 1;
             const updatedUpvotedBy = data.upvoted 
-              ? [...prev.upvotedBy, currentUser.id || currentUser.email]
-              : prev.upvotedBy.filter(id => id !== (currentUser.id || currentUser.email));
+              ? [...prev.upvotedBy, userKey]
+              : prev.upvotedBy.filter(id => id !== userKey);
             return { ...prev, upvotes: updatedUpvotes, upvotedBy: updatedUpvotedBy };
           });
         }
@@ -148,8 +149,8 @@ export default function ForumClient() {
           if (post.id === postId) {
             const updatedUpvotes = data.upvoted ? post.upvotes + 1 : post.upvotes - 1;
             const updatedUpvotedBy = data.upvoted 
-              ? [...post.upvotedBy, currentUser.id || currentUser.email]
-              : post.upvotedBy.filter(id => id !== (currentUser.id || currentUser.email));
+              ? [...post.upvotedBy, userKey]
+              : post.upvotedBy.filter(id => id !== userKey);
             return { ...post, upvotes: updatedUpvotes, upvotedBy: updatedUpvotedBy };
           }
           return post;
@@ -163,8 +164,8 @@ export default function ForumClient() {
   // Submit Reply
   const handleAddReply = async () => {
     if (!newReplyText.trim() || !selectedPostId) return;
-    if (!currentUser) {
-      window.location.href = '/login';
+    if (!currentUser?.authenticated) {
+      window.location.href = '/login?redirect=/forum';
       return;
     }
 
@@ -191,8 +192,8 @@ export default function ForumClient() {
   const handleCreatePost = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newPostTitle.trim() || !newPostContent.trim()) return;
-    if (!currentUser) {
-      window.location.href = '/login';
+    if (!currentUser?.authenticated) {
+      window.location.href = '/login?redirect=/forum';
       return;
     }
 
@@ -258,7 +259,7 @@ export default function ForumClient() {
                   </div>
                   <button 
                     onClick={(e) => handleUpvote(selectedPost.id, e)} 
-                    className={`${styles.voteBtn} ${currentUser && selectedPost.upvotedBy.includes(currentUser.id || currentUser.email) ? styles.voteActive : ''}`}
+                    className={`${styles.voteBtn} ${currentUser?.authenticated && selectedPost.upvotedBy.includes(currentUser.id || currentUser.email || '') ? styles.voteActive : ''}`}
                   >
                     <FaChevronUp /> {selectedPost.upvotes}
                   </button>
@@ -308,7 +309,7 @@ export default function ForumClient() {
                 </div>
 
                 {/* Post Reply Bar */}
-                {currentUser ? (
+                {currentUser?.authenticated ? (
                   <div className={styles.addReplyContainer}>
                     <textarea
                       placeholder="Type a helpful response..."
@@ -323,7 +324,7 @@ export default function ForumClient() {
                   </div>
                 ) : (
                   <div className={`glass-panel ${styles.loginPrompt}`}>
-                    <p>Please <Link href="/login" style={{ color: 'var(--primary)', fontWeight: 600 }}>Sign In</Link> to join this discussion.</p>
+                    <p>Please <Link href="/login?redirect=/forum" style={{ color: 'var(--primary)', fontWeight: 600 }}>Sign In</Link> to join this discussion.</p>
                   </div>
                 )}
               </div>
@@ -383,7 +384,7 @@ export default function ForumClient() {
             </div>
 
             <button 
-              onClick={() => currentUser ? setShowCreateModal(true) : window.location.href = '/login'} 
+              onClick={() => currentUser?.authenticated ? setShowCreateModal(true) : window.location.href = '/login?redirect=/forum'} 
               className={styles.askBtn}
             >
               <FaPlus /> Start Discussion
@@ -418,7 +419,7 @@ export default function ForumClient() {
                     : 'No active discussions in this category yet. Be the first to start a thread!'}
                 </p>
                 <button 
-                  onClick={() => currentUser ? setShowCreateModal(true) : window.location.href = '/login'} 
+                  onClick={() => currentUser?.authenticated ? setShowCreateModal(true) : window.location.href = '/login?redirect=/forum'} 
                   className={styles.askBtn}
                   style={{ margin: '0 auto' }}
                 >
@@ -435,7 +436,7 @@ export default function ForumClient() {
                   <div className={styles.postLeft}>
                     <button 
                       onClick={(e) => handleUpvote(post.id, e)} 
-                      className={`${styles.votePill} ${currentUser && post.upvotedBy.includes(currentUser.id || currentUser.email) ? styles.votePillActive : ''}`}
+                      className={`${styles.votePill} ${currentUser?.authenticated && post.upvotedBy.includes(currentUser.id || currentUser.email || '') ? styles.votePillActive : ''}`}
                       aria-label="Upvote post"
                     >
                       <FaChevronUp />

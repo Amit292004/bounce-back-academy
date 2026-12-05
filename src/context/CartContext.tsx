@@ -95,15 +95,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch('/api/student/enrolled');
       if (res.ok) {
         const data = await res.json();
-        if (data.authenticated && Array.isArray(data.enrolledIds)) {
-          setEnrolledIds(new Set(data.enrolledIds));
-          return new Set<string>(data.enrolledIds);
-        }
+        const enrolled = Array.isArray(data.enrolledIds) ? new Set<string>(data.enrolledIds) : new Set<string>();
+        setEnrolledIds(enrolled);
+        return { enrolled, authenticated: Boolean(data.authenticated) };
       }
     } catch (err) {
       logger.error('Failed to fetch enrollments:', err);
     }
-    return new Set<string>();
+    return { enrolled: new Set<string>(), authenticated: false };
   }, []);
 
   // Sync / validate cart with server
@@ -171,10 +170,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       logger.error('Failed to parse cart storage:', e);
     }
 
-    // Fetch enrollments and re-validate items
+    // Fetch enrollments and re-validate items only when cart or session needs server sync
     (async () => {
-      const enrolled = await fetchEnrolledCourses();
-      await syncWithServer(initialItems, enrolled);
+      const { enrolled, authenticated } = await fetchEnrolledCourses();
+      if (authenticated || initialItems.length > 0) {
+        await syncWithServer(initialItems, enrolled);
+      }
       setIsLoading(false);
     })();
   }, [fetchEnrolledCourses, syncWithServer]);
@@ -414,8 +415,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [discountSavings, couponDiscountAmount]);
 
   const refreshCart = useCallback(async () => {
-    const enrolled = await fetchEnrolledCourses();
-    await syncWithServer(items, enrolled);
+    const { enrolled, authenticated } = await fetchEnrolledCourses();
+    if (authenticated || items.length > 0) {
+      await syncWithServer(items, enrolled);
+    }
   }, [fetchEnrolledCourses, syncWithServer, items]);
 
   const value: CartContextType = {
