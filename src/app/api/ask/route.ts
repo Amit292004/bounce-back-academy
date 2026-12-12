@@ -48,8 +48,11 @@ Always format your response using these exact markdown section headers:
 
 Formatting Rules:
 - STRICT: Do NOT use emojis anywhere in your response. Maintain a strictly academic, professional, and clean tone.
+- Use exact plain markdown headers (## Topic, ## Concept, ## Step-by-Step Solution, ## Final Answer, ## Key Takeaway) without wrapping headers in bold asterisks.
+- Solve and verify every step internally before writing. Never include false starts, self-corrections ("Wait", "Correction", "Actually"), or trial-and-error dead ends — output only the clean, final verified derivation.
+- Classify ## Topic by the question's actual subject and academic level (even if a student's class setting differs).
+- Wrap ALL inline mathematical expressions in $...$ and display equations in $$...$$ so they render cleanly.
 - Use **bold** for key terms, governing laws, and final results.
-- Write mathematical equations clearly using standard mathematical notation.
 - Never skip intermediate calculation steps.
 - If data is insufficient or ambiguous, clearly state assumptions.`;
 };
@@ -110,24 +113,28 @@ export async function POST(request: NextRequest) {
     messages.push({ role: 'user', content: fullText });
 
     const PRIMARY_MODELS = [
+      'openai/gpt-oss-120b',
       'qwen/qwen3.8-27b',
-      'llama-3.3-70b-versatile',
-      'llama-3.1-8b-instant',
+      'openai/gpt-oss-20b',
       'allam-2-7b',
-      'mixtral-8x7b-32768',
-      'qwen/qwen3.6-27b',
     ];
     let completion;
     let lastError: unknown = null;
 
     for (const modelName of PRIMARY_MODELS) {
       try {
+        const extraOpts = modelName.startsWith('openai/gpt-oss')
+          ? { reasoning_effort: 'low' as const }
+          : {};
         completion = await groq.chat.completions.create({
           model: modelName,
           messages,
-          max_tokens: 800,
-          temperature: 0.65,
+          max_tokens: 2400,
+          temperature: 0.4,
+          frequency_penalty: 0.35,
+          presence_penalty: 0.15,
           stream: true,
+          ...extraOpts,
         });
         break;
       } catch (err) {

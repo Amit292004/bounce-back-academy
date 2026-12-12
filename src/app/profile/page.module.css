@@ -1,9 +1,9 @@
 /* ── Main Container: Aligned with 1200px Homepage Standard ── */
 .container {
-  max-width: 1200px;
+  max-width: var(--container-max);
   margin: 0 auto;
   width: 100%;
-  padding: 2.5rem 1.5rem 5rem;
+  padding: 2.5rem var(--container-gutter) 5rem;
   box-sizing: border-box;
   min-height: calc(100vh - var(--header-height, 70px));
 }
@@ -387,11 +387,194 @@
 
 @media (max-width: 640px) {
   .container {
-    padding: 1.25rem 1rem calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    padding: 1.25rem var(--container-gutter) calc(5.5rem + env(safe-area-inset-bottom, 0px));
   }
 
   .profileSummary,
-  .detailsCard {
+  .detailsCard,
+  .dangerCard {
     padding: 1.25rem;
   }
+}
+
+/* ── Danger Zone & Delete Account Modal ── */
+.dangerCard {
+  margin-top: 1.5rem;
+  background: var(--surface);
+  border: 1px solid var(--error-border, rgba(239, 68, 68, 0.28));
+  border-radius: 14px;
+  padding: 1.5rem 1.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.dangerInfo {
+  flex: 1;
+  min-width: 240px;
+}
+
+.dangerTitle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.35rem;
+  font-size: 1.02rem;
+  font-weight: 600;
+  color: var(--error, #ef4444);
+}
+
+.dangerDesc {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--secondary);
+}
+
+.dangerBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.55rem 1rem;
+  border-radius: 8px;
+  background: var(--error-soft, rgba(239, 68, 68, 0.1));
+  color: var(--error, #ef4444);
+  border: 1px solid var(--error-border, rgba(239, 68, 68, 0.32));
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.84rem;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.dangerBtn:hover:not(:disabled) {
+  background: var(--error, #ef4444);
+  border-color: var(--error, #ef4444);
+  color: #ffffff;
+}
+
+.dangerBtn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.deleteModalOverlay {
+  position: fixed;
+  inset: 0;
+  background: var(--overlay-backdrop, rgba(0, 0, 0, 0.72));
+  backdrop-filter: blur(6px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+}
+
+.deleteModalCard {
+  width: 100%;
+  max-width: 440px;
+  background: var(--surface);
+  border: 1px solid var(--surface-border-strong, var(--surface-border));
+  border-radius: 14px;
+  padding: 1.5rem;
+  box-shadow: var(--shadow-lg);
+  box-sizing: border-box;
+}
+
+.deleteModalHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.deleteModalBadge {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--error-soft, rgba(239, 68, 68, 0.12));
+  border: 1px solid var(--error-border, rgba(239, 68, 68, 0.28));
+  color: var(--error, #ef4444);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.deleteModalClose {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--secondary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.deleteModalClose:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--foreground);
+}
+
+.deleteModalTitle {
+  margin: 0 0 0.45rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--foreground);
+}
+
+.deleteModalBody {
+  margin: 0 0 1rem;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--secondary);
+}
+
+.deleteConfirmLabel {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--foreground);
+  margin-bottom: 0.4rem;
+}
+
+.deleteModalActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  margin-top: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.dangerSolidBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.52rem 1.05rem;
+  border-radius: 8px;
+  background: var(--error, #dc2626);
+  color: #ffffff;
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.84rem;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.dangerSolidBtn:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.dangerSolidBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }

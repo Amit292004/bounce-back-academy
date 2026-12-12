@@ -33,17 +33,8 @@ interface Subject { id: string; name: string; }
 interface Chapter { id: string; name: string; number: number; className: string; subjectId: string; }
 interface Course  { id: string; name: string; }
 
-function getSubjectColor(name: string) {
-  const n = name.toLowerCase();
-  if (n.includes('math'))    return { color: 'var(--primary)', bg: 'color-mix(in srgb, var(--primary) 10%, transparent)' };
-  if (n.includes('science')) return { color: '#10b981', bg: 'rgba(16,185,129,0.1)' };
-  if (n.includes('english')) return { color: '#f59e0b', bg: 'rgba(245,158,11,0.1)' };
-  if (n.includes('social'))  return { color: '#ec4899', bg: 'rgba(236,72,153,0.1)' };
-  if (n.includes('hindi'))   return { color: '#f97316', bg: 'rgba(249,115,22,0.1)' };
-  if (n.includes('physics')) return { color: '#06b6d4', bg: 'rgba(6,182,212,0.1)' };
-  if (n.includes('chem'))    return { color: '#a855f7', bg: 'rgba(168,85,247,0.1)' };
-  if (n.includes('bio'))     return { color: '#84cc16', bg: 'rgba(132,204,22,0.1)' };
-  return { color: 'var(--primary)', bg: 'color-mix(in srgb, var(--primary) 10%, transparent)' };
+function getSubjectColor(_name: string) {
+  return { color: 'var(--accent-text)', bg: 'var(--accent-soft)' };
 }
 
 function SkeletonCard() {
@@ -199,13 +190,9 @@ function NotesContent({ initialNotes = [] }: { initialNotes?: Note[] }) {
 
       {/* Page Header */}
       <div className={styles.header}>
-        <div className={styles.eyebrow}>
-          <span className={styles.eyebrowDot} />
-          <span>Chapter Revision Notes</span>
-        </div>
         <h1 className={styles.title}>Study Notes</h1>
         <p className={styles.subtitle}>
-          Comprehensive, syllabus-aligned chapter notes for all subjects. Free preview with instant PDF download.
+          Comprehensive, syllabus-aligned chapter notes for all subjects with online preview and PDF download.
         </p>
       </div>
 
@@ -233,7 +220,7 @@ function NotesContent({ initialNotes = [] }: { initialNotes?: Note[] }) {
       <div className={styles.filterBarWrapper}>
         <div className={styles.filterBar}>
           <div className={styles.filterBarIcon}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
             </svg>
           </div>

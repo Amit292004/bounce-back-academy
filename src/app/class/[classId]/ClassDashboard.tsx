@@ -2,9 +2,8 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import styles from "./page.module.css";
-import PWVideoPlayer from "@/components/video/PWVideoPlayer";
 import {
   FileText,
   BookOpen,
@@ -23,14 +22,13 @@ import {
   ChevronLeft,
   Star,
   Heart,
-  PlaySquare,
   CheckCheck,
   Layers,
   GraduationCap,
   Bell,
 } from "lucide-react";
 
-import { handleDownload } from "@/lib/utils";
+import { handleDownload, getWatchLink } from "@/lib/utils";
 import {
   evaluateQuizAnswer,
   parseMcqOptions,
@@ -164,6 +162,7 @@ export default function ClassDashboard({
 
   // Main navigation tabs
   const searchParams = useSearchParams();
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("home");
   const [isSwitcherOpen, setIsSwitcherOpen] = useState(false);
 
@@ -194,7 +193,6 @@ export default function ClassDashboard({
   const [isPurchasing, setIsPurchasing] = useState(false);
 
   // Modals
-  const [selectedVideo, setSelectedVideo] = useState<VideoType | null>(null);
   const [selectedDoc, setSelectedDoc] = useState<{ title: string; viewUrl: string; downloadUrl: string } | null>(null);
   const [activeQuiz, setActiveQuiz] = useState<Quiz | null>(null);
 
@@ -383,7 +381,7 @@ export default function ClassDashboard({
   }, [className]);
 
   const handleVideoClick = (video: VideoType) => {
-    setSelectedVideo(video);
+    const watchHref = getWatchLink({ id: video.id });
     recordStudyAction(20);
     const subject = selectedSubjectId ? subjects.find(s => s.id === selectedSubjectId) : undefined;
     saveLastActivity({
@@ -391,7 +389,7 @@ export default function ClassDashboard({
       id: video.id,
       title: video.title,
       subtitle: `${displayTitle}${subject ? ` · ${subject.name}` : ""}`,
-      href: `/class/${encodeURIComponent(className)}?tab=study`,
+      href: watchHref,
       className,
       subject: subject?.name,
     });
@@ -402,6 +400,7 @@ export default function ClassDashboard({
         localStorage.setItem(`recentVideo_${className}`, JSON.stringify(data));
       } catch (e) {}
     }
+    router.push(watchHref);
   };
 
   const handleOpenDoc = (doc: { title: string; viewUrl: string; downloadUrl: string }, docType: "NOTE" | "PAPER" = "NOTE") => {
@@ -664,6 +663,19 @@ export default function ClassDashboard({
     setSelectedChapterId(null);
   };
 
+  const pickFirstAvailableTab = (counts: {
+    videos: number;
+    notes: number;
+    papers: number;
+    quizzes: number;
+  }): "videos" | "notes" | "practice" | "quiz" => {
+    if (counts.videos > 0) return "videos";
+    if (counts.notes > 0) return "notes";
+    if (counts.papers > 0) return "practice";
+    if (counts.quizzes > 0) return "quiz";
+    return "videos";
+  };
+
   // Handler for clicking on a stat card to jump straight to that resource type in Study
   const handleStatClick = (type: "videos" | "notes" | "practice" | "quiz") => {
     setActiveTab("study");
@@ -681,10 +693,371 @@ export default function ClassDashboard({
     setSelectedSubjectId(sub.id);
     if (sub.chapters.length === 0) {
       setSelectedChapterId("general");
-      setClassroomTab("videos");
+      setClassroomTab(
+        pickFirstAvailableTab({
+          videos: sub.videos.length,
+          notes: sub.notes.length,
+          papers: sub.papers.length,
+          quizzes: sub.quizzes.length,
+        })
+      );
     } else {
       setSelectedChapterId(null);
     }
+  };
+
+  const renderClassroomResources = ({
+    videos,
+    notes,
+    papers,
+    quizzes,
+    scopeLabel,
+    isGeneralScope,
+  }: {
+    videos: VideoType[];
+    notes: Note[];
+    papers: QuestionPaper[];
+    quizzes: Quiz[];
+    scopeLabel: string;
+    isGeneralScope: boolean;
+  }) => {
+    const counts = {
+      videos: videos.length,
+      notes: notes.length,
+      papers: papers.length,
+      quizzes: quizzes.length,
+    };
+
+    const tabMeta: Array<{
+      id: "videos" | "notes" | "practice" | "quiz";
+      label: string;
+      icon: React.ReactNode;
+      count: number;
+    }> = [
+      { id: "videos", label: "Videos", icon: <VideoIcon size={15} />, count: counts.videos },
+      { id: "notes", label: "Notes", icon: <FileText size={15} />, count: counts.notes },
+      { id: "practice", label: "Practice", icon: <BookOpen size={15} />, count: counts.papers },
+      { id: "quiz", label: "Quiz", icon: <Trophy size={15} />, count: counts.quizzes },
+    ];
+
+    const populatedOtherTab = tabMeta.find((t) => t.id !== classroomTab && t.count > 0);
+    const scopeNoun = isGeneralScope ? scopeLabel : "this chapter";
+
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: "1.15rem" }}>
+        <div className={styles.subTabs} role="tablist" aria-label="Study resource types">
+          {tabMeta.map((tab) => {
+            const isSelected = classroomTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                className={`${styles.subTab} ${isSelected ? styles.subTabActive : ""}`}
+                onClick={() => setClassroomTab(tab.id)}
+              >
+                {tab.icon}
+                <span>{tab.label}</span>
+                <span className={styles.subTabCount}>{tab.count}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {classroomTab === "videos" && (
+          <div className={styles.contentList}>
+            {videos.length === 0 ? (
+              <div className={styles.emptyStateFullSpan}>
+                <EmptyState
+                  icon={<VideoIcon size={28} />}
+                  title={isGeneralScope ? "No Video Lectures Yet" : "No Videos in This Chapter"}
+                  description={`Video lectures for ${scopeNoun} will appear here once published.`}
+                  compact={true}
+                  action={
+                    populatedOtherTab ? (
+                      <Button variant="outline" size="sm" onClick={() => setClassroomTab(populatedOtherTab.id)}>
+                        View {populatedOtherTab.label} ({populatedOtherTab.count})
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              </div>
+            ) : (
+              videos.map((video) => {
+                const ytId = getYoutubeId(video.youtubeLink);
+                const thumb = ytId ? `https://img.youtube.com/vi/${ytId}/mqdefault.jpg` : null;
+                const done = !!completedItems[video.id];
+                return (
+                  <div
+                    key={video.id}
+                    className={`${styles.videoCard} ${done ? styles.videoCardDone : ""}`}
+                    onClick={() => handleVideoClick(video)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        handleVideoClick(video);
+                      }
+                    }}
+                  >
+                    <div className={styles.videoThumb}>
+                      <VideoThumbnail src={thumb} alt={video.title} />
+                      <div className={styles.videoPlayOverlay}>
+                        <Play size={16} fill="white" color="white" />
+                      </div>
+                    </div>
+                    <div className={styles.videoInfo}>
+                      <span className={styles.videoLabel}>Lecture {video.lectureNumber || 1}</span>
+                      <h4 className={styles.videoTitle}>{video.title}</h4>
+                    </div>
+                    <button
+                      type="button"
+                      className={`${styles.favBtn} ${favoritedIds.has(video.id) ? styles.favBtnActive : ""}`}
+                      onClick={(e) => toggleFavorite(video.id, "VIDEO", e)}
+                      aria-label={favoritedIds.has(video.id) ? "Remove from Favorites" : "Add to Favorites"}
+                      title={favoritedIds.has(video.id) ? "Remove from Favorites" : "Add to Favorites"}
+                    >
+                      <Heart
+                        size={19}
+                        fill={favoritedIds.has(video.id) ? "var(--error)" : "none"}
+                        color={favoritedIds.has(video.id) ? "var(--error)" : "currentColor"}
+                        aria-hidden="true"
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      className={`${styles.checkBtn} ${done ? styles.checkBtnDone : ""}`}
+                      onClick={(e) => toggleComplete(video.id, e)}
+                      aria-label={done ? "Mark incomplete" : "Mark complete"}
+                      title={done ? "Completed" : "Mark complete"}
+                    >
+                      <CheckCircle2 size={19} aria-hidden="true" />
+                    </button>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+
+        {classroomTab === "notes" && (
+          <div className={styles.contentList}>
+            {notes.length === 0 ? (
+              <div className={styles.emptyStateFullSpan}>
+                <EmptyState
+                  icon={<FileText size={28} aria-hidden="true" />}
+                  title={isGeneralScope ? "No Study Notes Yet" : "No Notes in This Chapter"}
+                  description={`Structured notes and PDFs for ${scopeNoun} will appear here once uploaded.`}
+                  compact={true}
+                  action={
+                    populatedOtherTab ? (
+                      <Button variant="outline" size="sm" onClick={() => setClassroomTab(populatedOtherTab.id)}>
+                        View {populatedOtherTab.label} ({populatedOtherTab.count})
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              </div>
+            ) : (
+              notes.map((note) => {
+                const done = !!completedItems[note.id];
+                return (
+                  <div
+                    key={note.id}
+                    className={`${styles.docCard} ${done ? styles.docCardDone : ""}`}
+                    onClick={() =>
+                      handleOpenDoc(
+                        { title: note.title, viewUrl: note.viewUrl, downloadUrl: note.downloadFile },
+                        "NOTE"
+                      )
+                    }
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        handleOpenDoc(
+                          { title: note.title, viewUrl: note.viewUrl, downloadUrl: note.downloadFile },
+                          "NOTE"
+                        );
+                      }
+                    }}
+                  >
+                    <div className={styles.docIcon} style={{ background: "var(--accent-soft)", color: "var(--accent-text)" }}>
+                      <FileText size={18} aria-hidden="true" />
+                    </div>
+                    <div className={styles.docInfo}>
+                      <h4>{note.title}</h4>
+                      <span>Study Note · PDF</span>
+                    </div>
+                    <button
+                      type="button"
+                      className={`${styles.favBtn} ${favoritedIds.has(note.id) ? styles.favBtnActive : ""}`}
+                      onClick={(e) => toggleFavorite(note.id, "NOTE", e)}
+                      aria-label={favoritedIds.has(note.id) ? "Remove from Favorites" : "Add to Favorites"}
+                      title={favoritedIds.has(note.id) ? "Remove from Favorites" : "Add to Favorites"}
+                    >
+                      <Heart
+                        size={19}
+                        fill={favoritedIds.has(note.id) ? "var(--error)" : "none"}
+                        color={favoritedIds.has(note.id) ? "var(--error)" : "currentColor"}
+                        aria-hidden="true"
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      className={`${styles.checkBtn} ${done ? styles.checkBtnDone : ""}`}
+                      onClick={(e) => toggleComplete(note.id, e)}
+                      aria-label={done ? "Mark incomplete" : "Mark complete"}
+                      title={done ? "Completed" : "Mark complete"}
+                    >
+                      <CheckCircle2 size={19} aria-hidden="true" />
+                    </button>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+
+        {classroomTab === "practice" && (
+          <div className={styles.contentList}>
+            {papers.length === 0 ? (
+              <div className={styles.emptyStateFullSpan}>
+                <EmptyState
+                  icon={<BookOpen size={28} aria-hidden="true" />}
+                  title="No Practice Papers Yet"
+                  description={`Question papers and DPP worksheets for ${scopeNoun} will appear here once added.`}
+                  compact={true}
+                  action={
+                    populatedOtherTab ? (
+                      <Button variant="outline" size="sm" onClick={() => setClassroomTab(populatedOtherTab.id)}>
+                        View {populatedOtherTab.label} ({populatedOtherTab.count})
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              </div>
+            ) : (
+              papers.map((dpp) => {
+                const done = !!completedItems[dpp.id];
+                return (
+                  <div
+                    key={dpp.id}
+                    className={`${styles.docCard} ${done ? styles.docCardDone : ""}`}
+                    onClick={() =>
+                      handleOpenDoc(
+                        { title: dpp.title, viewUrl: dpp.viewUrl, downloadUrl: dpp.downloadFile },
+                        "PAPER"
+                      )
+                    }
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        handleOpenDoc(
+                          { title: dpp.title, viewUrl: dpp.viewUrl, downloadUrl: dpp.downloadFile },
+                          "PAPER"
+                        );
+                      }
+                    }}
+                  >
+                    <div className={styles.docIcon} style={{ background: "var(--accent-soft)", color: "var(--accent-text)" }}>
+                      <BookOpen size={18} aria-hidden="true" />
+                    </div>
+                    <div className={styles.docInfo}>
+                      <h4>{dpp.title}</h4>
+                      <span>Practice Sheet · DPP</span>
+                    </div>
+                    <button
+                      type="button"
+                      className={`${styles.favBtn} ${favoritedIds.has(dpp.id) ? styles.favBtnActive : ""}`}
+                      onClick={(e) => toggleFavorite(dpp.id, "PAPER", e)}
+                      aria-label={favoritedIds.has(dpp.id) ? "Remove from Favorites" : "Add to Favorites"}
+                      title={favoritedIds.has(dpp.id) ? "Remove from Favorites" : "Add to Favorites"}
+                    >
+                      <Heart
+                        size={19}
+                        fill={favoritedIds.has(dpp.id) ? "var(--error)" : "none"}
+                        color={favoritedIds.has(dpp.id) ? "var(--error)" : "currentColor"}
+                        aria-hidden="true"
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      className={`${styles.checkBtn} ${done ? styles.checkBtnDone : ""}`}
+                      onClick={(e) => toggleComplete(dpp.id, e)}
+                      aria-label={done ? "Mark incomplete" : "Mark complete"}
+                      title={done ? "Completed" : "Mark complete"}
+                    >
+                      <CheckCircle2 size={19} aria-hidden="true" />
+                    </button>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+
+        {classroomTab === "quiz" && (
+          <div className={styles.contentList}>
+            {quizzes.length === 0 ? (
+              <div className={styles.emptyStateFullSpan}>
+                <EmptyState
+                  icon={<Trophy size={28} aria-hidden="true" />}
+                  title="No Quizzes Available Yet"
+                  description={`Interactive quizzes for ${scopeNoun} will appear here once published.`}
+                  compact={true}
+                  action={
+                    populatedOtherTab ? (
+                      <Button variant="outline" size="sm" onClick={() => setClassroomTab(populatedOtherTab.id)}>
+                        View {populatedOtherTab.label} ({populatedOtherTab.count})
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              </div>
+            ) : (
+              quizzes.map((quiz) => (
+                <div key={quiz.id} className={styles.quizRow}>
+                  <div className={styles.quizIcon}>
+                    <Trophy size={18} aria-hidden="true" />
+                  </div>
+                  <div className={styles.quizInfo}>
+                    <h4>{quiz.title}</h4>
+                    <span>
+                      {quiz.questions.length} question{quiz.questions.length !== 1 ? "s" : ""}
+                    </span>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                    <button
+                      type="button"
+                      className={`${styles.favBtn} ${favoritedIds.has(quiz.id) ? styles.favBtnActive : ""}`}
+                      onClick={(e) => toggleFavorite(quiz.id, "QUIZ", e)}
+                      aria-label={favoritedIds.has(quiz.id) ? "Remove from Favorites" : "Add to Favorites"}
+                      title={favoritedIds.has(quiz.id) ? "Remove from Favorites" : "Add to Favorites"}
+                    >
+                      <Heart
+                        size={16}
+                        fill={favoritedIds.has(quiz.id) ? "var(--error)" : "none"}
+                        color={favoritedIds.has(quiz.id) ? "var(--error)" : "currentColor"}
+                        aria-hidden="true"
+                      />
+                    </button>
+                    <button type="button" className={styles.startQuizBtn} onClick={() => startQuiz(quiz)}>
+                      Start Quiz
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+    );
   };
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -727,8 +1100,8 @@ export default function ClassDashboard({
                   onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && handleStatClick("videos")}
                   aria-label={`${stats.videos} Video Lectures. Click to open video lessons.`}
                 >
-                  <div className={styles.statIcon} style={{ color: '#06b6d4' }}>
-                    <VideoIcon size={26} />
+                  <div className={styles.statIcon} style={{ color: 'var(--accent-text)' }}>
+                    <VideoIcon size={26} aria-hidden="true" />
                   </div>
                   <div className={styles.statInfo}>
                     <strong>{stats.videos}</strong>
@@ -744,8 +1117,8 @@ export default function ClassDashboard({
                   onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && handleStatClick("notes")}
                   aria-label={`${stats.notes} Chapter Notes. Click to open study notes.`}
                 >
-                  <div className={styles.statIcon} style={{ color: '#f97316' }}>
-                    <FileText size={26} />
+                  <div className={styles.statIcon} style={{ color: 'var(--accent-text)' }}>
+                    <FileText size={26} aria-hidden="true" />
                   </div>
                   <div className={styles.statInfo}>
                     <strong>{stats.notes}</strong>
@@ -761,8 +1134,8 @@ export default function ClassDashboard({
                   onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && handleStatClick("practice")}
                   aria-label={`${stats.papers} Board & Practice Papers. Click to open practice papers.`}
                 >
-                  <div className={styles.statIcon} style={{ color: '#f59e0b' }}>
-                    <BookOpen size={26} />
+                  <div className={styles.statIcon} style={{ color: 'var(--accent-text)' }}>
+                    <BookOpen size={26} aria-hidden="true" />
                   </div>
                   <div className={styles.statInfo}>
                     <strong>{stats.papers}</strong>
@@ -778,8 +1151,8 @@ export default function ClassDashboard({
                   onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && handleStatClick("quiz")}
                   aria-label={`${stats.quizzes} Practice Quizzes. Click to test knowledge.`}
                 >
-                  <div className={styles.statIcon} style={{ color: '#ec4899' }}>
-                    <Trophy size={26} />
+                  <div className={styles.statIcon} style={{ color: 'var(--accent-text)' }}>
+                    <Trophy size={26} aria-hidden="true" />
                   </div>
                   <div className={styles.statInfo}>
                     <strong>{stats.quizzes}</strong>
@@ -835,15 +1208,11 @@ export default function ClassDashboard({
                 <div
                   className={styles.continueCard}
                   onClick={() => {
-                    setActiveTab("study");
-                    setSelectedSubjectId(recentVideo.subjectId);
-                    setSelectedChapterId(recentVideo.video.chapterId || "general");
-                    setClassroomTab("videos");
-                    setSelectedVideo(recentVideo.video);
+                    router.push(getWatchLink({ id: recentVideo.video.id }));
                   }}
                   role="button"
                   tabIndex={0}
-                  onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && setSelectedVideo(recentVideo.video)}
+                  onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && router.push(getWatchLink({ id: recentVideo.video.id }))}
                 >
                   <div className={styles.continueThumb}>
                     <VideoThumbnail
@@ -1023,13 +1392,33 @@ export default function ClassDashboard({
                           className={styles.chapterRow}
                           onClick={() => {
                             setSelectedChapterId("general");
-                            setClassroomTab("videos");
+                            setClassroomTab(
+                              pickFirstAvailableTab({
+                                videos: counts.vids,
+                                notes: counts.nts,
+                                papers: counts.dps,
+                                quizzes: counts.qzs,
+                              })
+                            );
                           }}
                           role="button"
                           tabIndex={0}
-                          onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && setSelectedChapterId("general")}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setSelectedChapterId("general");
+                              setClassroomTab(
+                                pickFirstAvailableTab({
+                                  videos: counts.vids,
+                                  notes: counts.nts,
+                                  papers: counts.dps,
+                                  quizzes: counts.qzs,
+                                })
+                              );
+                            }
+                          }}
                         >
-                          <div className={styles.chapterNum} style={{ background: "rgba(156,163,175,0.1)", color: "#9ca3af" }}>
+                          <div className={styles.chapterNum} style={{ background: "var(--surface-highlight)", color: "var(--secondary)" }}>
                             #
                           </div>
                           <div className={styles.chapterInfo}>
@@ -1050,19 +1439,30 @@ export default function ClassDashboard({
                       const vids = activeSubject.videos.filter(v => v.chapterId === chap.id).length;
                       const nts  = activeSubject.notes.filter(n => n.chapterId === chap.id).length;
                       const dps  = activeSubject.papers.filter(p => p.chapterId === chap.id).length;
+                      const qzs  = activeSubject.quizzes.filter(q => q.chapterId === chap.id).length;
                       return (
                         <div
                           key={chap.id}
                           className={styles.chapterRow}
                           onClick={() => {
                             setSelectedChapterId(chap.id);
-                            setClassroomTab("videos");
+                            setClassroomTab(
+                              pickFirstAvailableTab({ videos: vids, notes: nts, papers: dps, quizzes: qzs })
+                            );
                           }}
                           role="button"
                           tabIndex={0}
-                          onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && setSelectedChapterId(chap.id)}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setSelectedChapterId(chap.id);
+                              setClassroomTab(
+                                pickFirstAvailableTab({ videos: vids, notes: nts, papers: dps, quizzes: qzs })
+                              );
+                            }
+                          }}
                         >
-                          <div className={styles.chapterNum} style={{ background: "rgba(249,115,22,0.12)", color: "#f97316" }}>
+                          <div className={styles.chapterNum} style={{ background: "var(--accent-soft)", color: "var(--accent-text)" }}>
                             {chap.number}
                           </div>
                           <div className={styles.chapterInfo}>
@@ -1071,6 +1471,7 @@ export default function ClassDashboard({
                               {vids > 0 && <span><VideoIcon size={12} /> {vids}</span>}
                               {nts > 0 && <span><FileText size={12} /> {nts}</span>}
                               {dps > 0 && <span><BookOpen size={12} /> {dps}</span>}
+                              {qzs > 0 && <span><Trophy size={12} /> {qzs}</span>}
                             </div>
                           </div>
                           <ChevronRight size={18} className={styles.rowArrow} />
@@ -1079,198 +1480,14 @@ export default function ClassDashboard({
                     })}
                   </div>
                 ) : (
-                  /* Subject with 0 chapters (e.g. Class 8 Math): seamlessly display content without awkward empty panel */
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                    <div className={styles.subTabs}>
-                      {[
-                        { id: "videos",   label: "Videos",   icon: <VideoIcon size={15} />, count: activeSubject.videos.length },
-                        { id: "notes",    label: "Notes",    icon: <FileText size={15} />, count: activeSubject.notes.length },
-                        { id: "practice", label: "Practice", icon: <BookOpen size={15} />, count: activeSubject.papers.length },
-                        { id: "quiz",     label: "Quiz",     icon: <Trophy size={15} />, count: activeSubject.quizzes.length },
-                      ].map(tab => (
-                        <button
-                          key={tab.id}
-                          className={`${styles.subTab} ${classroomTab === tab.id ? styles.subTabActive : ""}`}
-                          onClick={() => setClassroomTab(tab.id as any)}
-                        >
-                          {tab.icon}
-                          <span>{tab.label}</span>
-                          {tab.count > 0 && <span style={{ opacity: 0.6, fontSize: '0.75rem' }}>({tab.count})</span>}
-                        </button>
-                      ))}
-                    </div>
-
-                    {/* VIDEOS */}
-                    {classroomTab === "videos" && (
-                      <div className={styles.contentList}>
-                        {activeSubject.videos.length === 0 ? (
-                          <EmptyState
-                            icon={<VideoIcon size={28} />}
-                            title="No Video Lessons Yet"
-                            description={`Lectures for ${activeSubject.name} will appear here once published.`}
-                            compact={true}
-                          />
-                        ) : activeSubject.videos.map(video => {
-                          const ytId = getYoutubeId(video.youtubeLink);
-                          const thumb = ytId ? `https://img.youtube.com/vi/${ytId}/mqdefault.jpg` : null;
-                          const done = !!completedItems[video.id];
-                          return (
-                            <div
-                              key={video.id}
-                              className={`${styles.videoCard} ${done ? styles.videoCardDone : ""}`}
-                              onClick={() => handleVideoClick(video)}
-                            >
-                              <div className={styles.videoThumb}>
-                                <VideoThumbnail src={thumb} alt={video.title} />
-                                <div className={styles.videoPlayOverlay}><Play size={16} fill="white" color="white" /></div>
-                              </div>
-                              <div className={styles.videoInfo}>
-                                <span className={styles.videoLabel}>Lecture {video.lectureNumber || 1}</span>
-                                <h4 className={styles.videoTitle}>{video.title}</h4>
-                              </div>
-                              <button
-                                className={`${styles.favBtn} ${favoritedIds.has(video.id) ? styles.favBtnActive : ""}`}
-                                onClick={(e) => toggleFavorite(video.id, 'VIDEO', e)}
-                                title={favoritedIds.has(video.id) ? "Remove from Favorites" : "Add to Favorites"}
-                              >
-                                <Heart size={20} fill={favoritedIds.has(video.id) ? "#ef4444" : "none"} color={favoritedIds.has(video.id) ? "#ef4444" : "currentColor"} />
-                              </button>
-                              <button
-                                className={`${styles.checkBtn} ${done ? styles.checkBtnDone : ""}`}
-                                onClick={(e) => toggleComplete(video.id, e)}
-                              >
-                                <CheckCircle2 size={20} />
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    {/* NOTES */}
-                    {classroomTab === "notes" && (
-                      <div className={styles.contentList}>
-                        {activeSubject.notes.length === 0 ? (
-                          <EmptyState
-                            icon={<FileText size={28} />}
-                            title="No Notes Published Yet"
-                            description={`Chapter notes and revision guides for ${activeSubject.name} will be uploaded soon.`}
-                            compact={true}
-                          />
-                        ) : activeSubject.notes.map(note => {
-                          const done = !!completedItems[note.id];
-                          return (
-                            <div
-                              key={note.id}
-                              className={`${styles.docCard} ${done ? styles.docCardDone : ""}`}
-                              onClick={() => handleOpenDoc({ title: note.title, viewUrl: note.viewUrl, downloadUrl: note.downloadFile }, "NOTE")}
-                            >
-                              <div className={styles.docIcon} style={{ background: "rgba(249,115,22,0.12)", color: "#f97316" }}>
-                                <FileText size={18} />
-                              </div>
-                              <div className={styles.docInfo}>
-                                <h4>{note.title}</h4>
-                                <span>Study Notes · PDF</span>
-                              </div>
-                              <button
-                                className={`${styles.favBtn} ${favoritedIds.has(note.id) ? styles.favBtnActive : ""}`}
-                                onClick={(e) => toggleFavorite(note.id, 'NOTE', e)}
-                                title={favoritedIds.has(note.id) ? "Remove from Favorites" : "Add to Favorites"}
-                              >
-                                <Heart size={20} fill={favoritedIds.has(note.id) ? "#ef4444" : "none"} color={favoritedIds.has(note.id) ? "#ef4444" : "currentColor"} />
-                              </button>
-                              <button
-                                className={`${styles.checkBtn} ${done ? styles.checkBtnDone : ""}`}
-                                onClick={(e) => toggleComplete(note.id, e)}
-                              >
-                                <CheckCircle2 size={20} />
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    {/* PRACTICE */}
-                    {classroomTab === "practice" && (
-                      <div className={styles.contentList}>
-                        {activeSubject.papers.length === 0 ? (
-                          <EmptyState
-                            icon={<BookOpen size={28} />}
-                            title="No Practice Papers Yet"
-                            description={`Question papers and DPP worksheets for ${activeSubject.name} will appear here.`}
-                            compact={true}
-                          />
-                        ) : activeSubject.papers.map(dpp => {
-                          const done = !!completedItems[dpp.id];
-                          return (
-                            <div
-                              key={dpp.id}
-                              className={`${styles.docCard} ${done ? styles.docCardDone : ""}`}
-                              onClick={() => handleOpenDoc({ title: dpp.title, viewUrl: dpp.viewUrl, downloadUrl: dpp.downloadFile }, "PAPER")}
-                            >
-                              <div className={styles.docIcon} style={{ background: "rgba(245,158,11,0.1)", color: "#f59e0b" }}>
-                                <BookOpen size={18} />
-                              </div>
-                              <div className={styles.docInfo}>
-                                <h4>{dpp.title}</h4>
-                                <span>Practice Sheet · DPP</span>
-                              </div>
-                              <button
-                                className={`${styles.favBtn} ${favoritedIds.has(dpp.id) ? styles.favBtnActive : ""}`}
-                                onClick={(e) => toggleFavorite(dpp.id, 'PAPER', e)}
-                                title={favoritedIds.has(dpp.id) ? "Remove from Favorites" : "Add to Favorites"}
-                              >
-                                <Heart size={20} fill={favoritedIds.has(dpp.id) ? "#ef4444" : "none"} color={favoritedIds.has(dpp.id) ? "#ef4444" : "currentColor"} />
-                              </button>
-                              <button
-                                className={`${styles.checkBtn} ${done ? styles.checkBtnDone : ""}`}
-                                onClick={(e) => toggleComplete(dpp.id, e)}
-                              >
-                                <CheckCircle2 size={20} />
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    {/* QUIZ */}
-                    {classroomTab === "quiz" && (
-                      <div className={styles.contentList}>
-                        {activeSubject.quizzes.length === 0 ? (
-                          <EmptyState
-                            icon={<Trophy size={28} />}
-                            title="No Quizzes Available"
-                            description={`Topic quizzes for ${activeSubject.name} are coming soon.`}
-                            compact={true}
-                          />
-                        ) : activeSubject.quizzes.map(quiz => (
-                          <div key={quiz.id} className={styles.quizRow}>
-                            <div className={styles.quizIcon}>
-                              <Trophy size={18} />
-                            </div>
-                            <div className={styles.quizInfo}>
-                              <h4>{quiz.title}</h4>
-                              <span>{quiz.questions.length} question{quiz.questions.length !== 1 ? "s" : ""}</span>
-                            </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                              <button
-                                className={`${styles.favBtn} ${favoritedIds.has(quiz.id) ? styles.favBtnActive : ""}`}
-                                onClick={(e) => toggleFavorite(quiz.id, 'QUIZ', e)}
-                                title={favoritedIds.has(quiz.id) ? "Remove from Favorites" : "Add to Favorites"}
-                              >
-                                <Heart size={16} fill={favoritedIds.has(quiz.id) ? "#ef4444" : "none"} color={favoritedIds.has(quiz.id) ? "#ef4444" : "currentColor"} />
-                              </button>
-                              <button className={styles.startQuizBtn} onClick={() => startQuiz(quiz)}>
-                                Start Quiz
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                  renderClassroomResources({
+                    videos: activeSubject.videos,
+                    notes: activeSubject.notes,
+                    papers: activeSubject.papers,
+                    quizzes: activeSubject.quizzes,
+                    scopeLabel: activeSubject.name,
+                    isGeneralScope: true,
+                  })
                 )}
               </>
             )}
@@ -1279,8 +1496,9 @@ export default function ClassDashboard({
             {selectedSubjectId && selectedChapterId && activeSubject && activeChapter && (
               <>
                 <div className={styles.breadcrumb}>
-                  <button 
-                    className={styles.breadcrumbBack} 
+                  <button
+                    type="button"
+                    className={styles.breadcrumbBack}
                     onClick={() => {
                       if (activeSubject.chapters.length === 0) {
                         setSelectedSubjectId(null);
@@ -1290,204 +1508,50 @@ export default function ClassDashboard({
                       }
                     }}
                   >
-                    <ChevronLeft size={16} /> {activeSubject.name}
+                    <ChevronLeft size={16} />
+                    <span>{activeSubject.chapters.length === 0 ? "All Subjects" : activeSubject.name}</span>
                   </button>
+                  {activeSubject.chapters.length === 0 && (
+                    <>
+                      <span aria-hidden="true">/</span>
+                      <span>{activeSubject.name}</span>
+                    </>
+                  )}
                 </div>
 
                 <div className={styles.chapterBanner}>
-                  {activeChapter.id !== "general" && <span className={styles.chapterBannerNum}>Chapter {activeChapter.number}</span>}
+                  <span className={styles.chapterBannerNum}>
+                    {activeChapter.id === "general" ? activeSubject.name : `Chapter ${activeChapter.number}`}
+                  </span>
                   <h3 className={styles.chapterBannerTitle}>{activeChapter.name}</h3>
+                  <div className={styles.chapterBannerMeta}>
+                    <span className={styles.chapterBannerBadge}>
+                      <VideoIcon size={12} aria-hidden="true" />
+                      <span>{chapterContent.videos.length} Videos</span>
+                    </span>
+                    <span className={styles.chapterBannerBadge}>
+                      <FileText size={12} aria-hidden="true" />
+                      <span>{chapterContent.notes.length} Notes</span>
+                    </span>
+                    <span className={styles.chapterBannerBadge}>
+                      <BookOpen size={12} aria-hidden="true" />
+                      <span>{chapterContent.dpps.length} Papers</span>
+                    </span>
+                    <span className={styles.chapterBannerBadge}>
+                      <Trophy size={12} aria-hidden="true" />
+                      <span>{chapterContent.quizzes.length} Quizzes</span>
+                    </span>
+                  </div>
                 </div>
 
-                {/* Sub-tabs */}
-                <div className={styles.subTabs}>
-                  {[
-                    { id: "videos",   label: "Videos",   icon: <VideoIcon size={15} /> },
-                    { id: "notes",    label: "Notes",    icon: <FileText size={15} /> },
-                    { id: "practice", label: "Practice", icon: <BookOpen size={15} /> },
-                    { id: "quiz",     label: "Quiz",     icon: <Trophy size={15} /> },
-                  ].map(tab => (
-                    <button
-                      key={tab.id}
-                      className={`${styles.subTab} ${classroomTab === tab.id ? styles.subTabActive : ""}`}
-                      onClick={() => setClassroomTab(tab.id as any)}
-                    >
-                      {tab.icon}
-                      <span>{tab.label}</span>
-                    </button>
-                  ))}
-                </div>
-
-                {/* VIDEOS */}
-                {classroomTab === "videos" && (
-                  <div className={styles.contentList}>
-                    {chapterContent.videos.length === 0 ? (
-                      <EmptyState
-                        icon={<VideoIcon size={28} />}
-                        title="No Videos in this Chapter"
-                        description="Video lectures for this specific chapter will appear here."
-                        compact={true}
-                      />
-                    ) : chapterContent.videos.map(video => {
-                      const ytId = getYoutubeId(video.youtubeLink);
-                      const thumb = ytId ? `https://img.youtube.com/vi/${ytId}/mqdefault.jpg` : null;
-                      const done = !!completedItems[video.id];
-                      return (
-                        <div
-                          key={video.id}
-                          className={`${styles.videoCard} ${done ? styles.videoCardDone : ""}`}
-                          onClick={() => handleVideoClick(video)}
-                        >
-                          <div className={styles.videoThumb}>
-                            <VideoThumbnail src={thumb} alt={video.title} />
-                            <div className={styles.videoPlayOverlay}><Play size={16} fill="white" color="white" /></div>
-                          </div>
-                          <div className={styles.videoInfo}>
-                            <span className={styles.videoLabel}>Lecture {video.lectureNumber}</span>
-                            <h4 className={styles.videoTitle}>{video.title}</h4>
-                          </div>
-                          <button
-                            className={`${styles.favBtn} ${favoritedIds.has(video.id) ? styles.favBtnActive : ""}`}
-                            onClick={(e) => toggleFavorite(video.id, 'VIDEO', e)}
-                            title={favoritedIds.has(video.id) ? "Remove from Favorites" : "Add to Favorites"}
-                          >
-                            <Heart size={20} fill={favoritedIds.has(video.id) ? "#ef4444" : "none"} color={favoritedIds.has(video.id) ? "#ef4444" : "currentColor"} />
-                          </button>
-                          <button
-                            className={`${styles.checkBtn} ${done ? styles.checkBtnDone : ""}`}
-                            onClick={(e) => toggleComplete(video.id, e)}
-                          >
-                            <CheckCircle2 size={20} />
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {/* NOTES */}
-                {classroomTab === "notes" && (
-                  <div className={styles.contentList}>
-                    {chapterContent.notes.length === 0 ? (
-                      <EmptyState
-                        icon={<FileText size={28} />}
-                        title="No Notes in this Chapter"
-                        description="Written notes and PDF study material will appear here."
-                        compact={true}
-                      />
-                    ) : chapterContent.notes.map(note => {
-                      const done = !!completedItems[note.id];
-                      return (
-                        <div
-                          key={note.id}
-                          className={`${styles.docCard} ${done ? styles.docCardDone : ""}`}
-                          onClick={() => setSelectedDoc({ title: note.title, viewUrl: note.viewUrl, downloadUrl: note.downloadFile })}
-                        >
-                          <div className={styles.docIcon} style={{ background: "rgba(249,115,22,0.12)", color: "#f97316" }}>
-                            <FileText size={18} />
-                          </div>
-                          <div className={styles.docInfo}>
-                            <h4>{note.title}</h4>
-                            <span>Study Note · PDF</span>
-                          </div>
-                          <button
-                            className={`${styles.favBtn} ${favoritedIds.has(note.id) ? styles.favBtnActive : ""}`}
-                            onClick={(e) => toggleFavorite(note.id, 'NOTE', e)}
-                            title={favoritedIds.has(note.id) ? "Remove from Favorites" : "Add to Favorites"}
-                          >
-                            <Heart size={20} fill={favoritedIds.has(note.id) ? "#ef4444" : "none"} color={favoritedIds.has(note.id) ? "#ef4444" : "currentColor"} />
-                          </button>
-                          <button
-                            className={`${styles.checkBtn} ${done ? styles.checkBtnDone : ""}`}
-                            onClick={(e) => toggleComplete(note.id, e)}
-                          >
-                            <CheckCircle2 size={20} />
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {/* PRACTICE */}
-                {classroomTab === "practice" && (
-                  <div className={styles.contentList}>
-                    {chapterContent.dpps.length === 0 ? (
-                      <EmptyState
-                        icon={<BookOpen size={28} />}
-                        title="No Practice Sheets Yet"
-                        description="DPP questions and assignment sheets will appear here."
-                        compact={true}
-                      />
-                    ) : chapterContent.dpps.map(dpp => {
-                      const done = !!completedItems[dpp.id];
-                      return (
-                        <div
-                          key={dpp.id}
-                          className={`${styles.docCard} ${done ? styles.docCardDone : ""}`}
-                          onClick={() => setSelectedDoc({ title: dpp.title, viewUrl: dpp.viewUrl, downloadUrl: dpp.downloadFile })}
-                        >
-                          <div className={styles.docIcon} style={{ background: "rgba(245,158,11,0.1)", color: "#f59e0b" }}>
-                            <BookOpen size={18} />
-                          </div>
-                          <div className={styles.docInfo}>
-                            <h4>{dpp.title}</h4>
-                            <span>Practice Sheet · DPP</span>
-                          </div>
-                          <button
-                            className={`${styles.favBtn} ${favoritedIds.has(dpp.id) ? styles.favBtnActive : ""}`}
-                            onClick={(e) => toggleFavorite(dpp.id, 'PAPER', e)}
-                            title={favoritedIds.has(dpp.id) ? "Remove from Favorites" : "Add to Favorites"}
-                          >
-                            <Heart size={20} fill={favoritedIds.has(dpp.id) ? "#ef4444" : "none"} color={favoritedIds.has(dpp.id) ? "#ef4444" : "currentColor"} />
-                          </button>
-                          <button
-                            className={`${styles.checkBtn} ${done ? styles.checkBtnDone : ""}`}
-                            onClick={(e) => toggleComplete(dpp.id, e)}
-                          >
-                            <CheckCircle2 size={20} />
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {/* QUIZ */}
-                {classroomTab === "quiz" && (
-                  <div className={styles.contentList}>
-                    {chapterContent.quizzes.length === 0 ? (
-                      <EmptyState
-                        icon={<Trophy size={28} />}
-                        title="No Quizzes Yet"
-                        description="Interactive chapter tests will be added here."
-                        compact={true}
-                      />
-                    ) : chapterContent.quizzes.map(quiz => (
-                      <div key={quiz.id} className={styles.quizRow}>
-                        <div className={styles.quizIcon}>
-                          <Trophy size={18} />
-                        </div>
-                        <div className={styles.quizInfo}>
-                          <h4>{quiz.title}</h4>
-                          <span>{quiz.questions.length} question{quiz.questions.length !== 1 ? "s" : ""}</span>
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                          <button
-                            className={`${styles.favBtn} ${favoritedIds.has(quiz.id) ? styles.favBtnActive : ""}`}
-                            onClick={(e) => toggleFavorite(quiz.id, 'QUIZ', e)}
-                            title={favoritedIds.has(quiz.id) ? "Remove from Favorites" : "Add to Favorites"}
-                          >
-                            <Heart size={16} fill={favoritedIds.has(quiz.id) ? "#ef4444" : "none"} color={favoritedIds.has(quiz.id) ? "#ef4444" : "currentColor"} />
-                          </button>
-                          <button className={styles.startQuizBtn} onClick={() => startQuiz(quiz)}>
-                            Start Quiz
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                {renderClassroomResources({
+                  videos: chapterContent.videos,
+                  notes: chapterContent.notes,
+                  papers: chapterContent.dpps,
+                  quizzes: chapterContent.quizzes,
+                  scopeLabel: activeChapter.id === "general" ? activeSubject.name : activeChapter.name,
+                  isGeneralScope: activeChapter.id === "general",
+                })}
               </>
             )}
 
@@ -1604,7 +1668,7 @@ export default function ClassDashboard({
               <div className={styles.crossCategoryWrapper} id="skill-recommendations">
                 <div className={styles.crossCategoryHeader}>
                   <h3 className={styles.crossCategoryTitle}>
-                    <Sparkles size={18} color="#f59e0b" /> Recommended Skill & AI Courses
+                    <Sparkles size={18} style={{ color: 'var(--accent-text)' }} aria-hidden="true" /> Recommended Skill &amp; AI Courses
                   </h3>
                   <p className={styles.crossCategorySub}>
                     Complement your school curriculum with practical mastery in artificial intelligence, programming, and productivity tools.
@@ -1656,146 +1720,6 @@ export default function ClassDashboard({
       </main>
 
       {/* ══════════════════════════════
-          MODAL: VIDEO PLAYER
-      ══════════════════════════════ */}
-      {selectedVideo && (() => {
-        const currentSubject = subjects.find(s => 
-          s.videos.some(v => v.id === selectedVideo.id) || 
-          (selectedVideo.chapterId && s.chapters.some(c => c.id === selectedVideo.chapterId))
-        );
-        const playlistVideos = currentSubject && selectedVideo.chapterId
-          ? currentSubject.videos.filter(v => v.chapterId === selectedVideo.chapterId)
-          : [];
-        const favorited = favoritedIds.has(selectedVideo.id);
-        const completed = !!completedItems[selectedVideo.id];
-        
-        return (
-          <div className={styles.modalBackdrop} onClick={() => setSelectedVideo(null)}>
-            <div className={styles.videoGlow} />
-            <div className={`${styles.videoModal} ${styles.premiumVideoModal}`} onClick={e => e.stopPropagation()}>
-              <div className={styles.modalHeader}>
-                <div>
-                  <span className={styles.modalEyebrow}>
-                    {currentSubject ? currentSubject.name : "Now Playing"} 
-                    {selectedVideo.lectureNumber ? ` · Lecture ${selectedVideo.lectureNumber}` : ""}
-                  </span>
-                  <h3 className={styles.modalTitle}>{selectedVideo.title}</h3>
-                </div>
-                <button className={styles.modalClose} onClick={() => setSelectedVideo(null)} aria-label="Close video player">
-                  <X size={18} />
-                </button>
-              </div>
-
-              <div className={styles.premiumPlayerGrid}>
-                <div className={styles.playerContainer}>
-                  <div className={styles.videoEmbed}>
-                    {getYoutubeId(selectedVideo.youtubeLink) ? (
-                      <PWVideoPlayer
-                        youtubeUrl={selectedVideo.youtubeLink}
-                        title={selectedVideo.title}
-                        subtitle={`${currentSubject ? currentSubject.name : "Class Lecture"}${selectedVideo.lectureNumber ? ` · Lecture ${selectedVideo.lectureNumber}` : ""}`}
-                        pdfNotesUrl={selectedVideo.pdfUrl}
-                        autoPlay={true}
-                        onBack={() => setSelectedVideo(null)}
-                      />
-                    ) : (
-                      <div className={styles.videoEmbedError}>
-                        <AlertCircle size={32} opacity={0.5} />
-                        <p>Video link is invalid or missing.</p>
-                        <a href={selectedVideo.youtubeLink} target="_blank" rel="noreferrer" className={styles.enrollBtn}>
-                          Open in YouTube
-                        </a>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className={styles.playerActionsRow}>
-                    <button 
-                      className={`${styles.actionBtn} ${favorited ? styles.actionBtnFavActive : ""}`}
-                      onClick={(e) => toggleFavorite(selectedVideo.id, 'VIDEO', e)}
-                      type="button"
-                    >
-                      <Heart size={16} fill={favorited ? "#ef4444" : "none"} color={favorited ? "#ef4444" : "currentColor"} />
-                      <span>{favorited ? "Favorited" : "Favorite"}</span>
-                    </button>
-
-                    <button 
-                      className={`${styles.actionBtn} ${completed ? styles.actionBtnDoneActive : ""}`}
-                      onClick={(e) => toggleComplete(selectedVideo.id, e)}
-                      type="button"
-                    >
-                      <CheckCircle2 size={16} color={completed ? "#10b981" : "currentColor"} />
-                      <span>{completed ? "Completed" : "Mark Completed"}</span>
-                    </button>
-
-                    {selectedVideo.pdfUrl && selectedVideo.pdfUrl !== "#" && (
-                      <button 
-                        className={styles.actionBtn}
-                        onClick={() => setSelectedDoc({
-                          title: `${selectedVideo.title} - Notes`,
-                          viewUrl: selectedVideo.pdfUrl || "",
-                          downloadUrl: selectedVideo.pdfUrl || ""
-                        })}
-                        type="button"
-                      >
-                        <FileText size={16} />
-                        <span>Lecture Notes</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {playlistVideos.length > 1 && (
-                  <div className={styles.playerPlaylist}>
-                    <div className={styles.playlistHeader}>
-                      <PlaySquare size={16} style={{ opacity: 0.7 }} />
-                      <h4>Chapter Lectures ({playlistVideos.length})</h4>
-                    </div>
-                    <div className={styles.playlistList}>
-                      {playlistVideos.map((v, i) => {
-                        const ytId = getYoutubeId(v.youtubeLink);
-                        const thumb = ytId ? `https://img.youtube.com/vi/${ytId}/mqdefault.jpg` : null;
-                        const isCurrent = v.id === selectedVideo.id;
-                        const isDone = !!completedItems[v.id];
-                        
-                        return (
-                          <div 
-                            key={v.id} 
-                            className={`${styles.playlistItem} ${isCurrent ? styles.playlistItemActive : ""} ${isDone ? styles.playlistItemDone : ""}`}
-                            onClick={() => setSelectedVideo(v)}
-                            role="button"
-                            tabIndex={0}
-                          >
-                            <div className={styles.playlistThumbContainer}>
-                              {thumb ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img src={thumb} alt={v.title} className={styles.playlistThumb} />
-                              ) : (
-                                <div className={styles.playlistThumbFallback}><Play size={12} fill="currentColor" /></div>
-                              )}
-                              {isCurrent && (
-                                <div className={styles.playingIndicator}>
-                                  <div className={styles.pulseDot} />
-                                </div>
-                              )}
-                            </div>
-                            <div className={styles.playlistItemInfo}>
-                              <span className={styles.playlistLectureNum}>Lecture {v.lectureNumber || (i + 1)}</span>
-                              <h5 className={styles.playlistItemTitle}>{v.title}</h5>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        );
-      })()}
-
-      {/* ══════════════════════════════
           MODAL: DOCUMENT VIEWER
       ══════════════════════════════ */}
       {selectedDoc && (
@@ -1835,11 +1759,11 @@ export default function ClassDashboard({
           <div className={styles.quizModal} onClick={e => e.stopPropagation()} style={{ maxWidth: '640px', width: '90%' }}>
             <div className={styles.modalHeader}>
               <div>
-                <span className={styles.modalEyebrow} style={{ color: '#10b981' }}>UNLOCKED PACKAGE</span>
+                <span className={styles.modalEyebrow} style={{ color: 'var(--success)' }}>Unlocked package</span>
                 <h3 className={styles.modalTitle}>{selectedPackageDetail.title}</h3>
               </div>
-              <button className={styles.modalClose} onClick={() => setSelectedPackageDetail(null)}>
-                <X size={20} />
+              <button className={styles.modalClose} onClick={() => setSelectedPackageDetail(null)} aria-label="Close modal">
+                <X size={20} aria-hidden="true" />
               </button>
             </div>
 
@@ -1847,7 +1771,7 @@ export default function ClassDashboard({
               <p style={{ opacity: 0.8, fontSize: '0.9rem', margin: 0 }}>{selectedPackageDetail.description}</p>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '0.5rem' }}>
-                <h4 style={{ fontSize: '0.82rem', fontWeight: 800, textTransform: 'uppercase', opacity: 0.6, letterSpacing: '0.05em', margin: 0 }}>
+                <h4 style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--secondary)', margin: 0 }}>
                   Package Contents ({selectedPackageDetail.contents?.length || 0})
                 </h4>
 
@@ -1862,14 +1786,14 @@ export default function ClassDashboard({
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         padding: '0.85rem 1rem',
-                        borderRadius: '10px',
+                        borderRadius: 'var(--radius-md)',
                         background: 'var(--surface-highlight)',
                         border: '1px solid var(--surface-border)',
                         gap: '0.75rem'
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
-                        {content.contentType === 'VIDEO' ? <VideoIcon size={18} color="#ef4444" /> : <FileText size={18} color="#f97316" />}
+                        {content.contentType === 'VIDEO' ? <VideoIcon size={18} style={{ color: 'var(--accent-text)' }} aria-hidden="true" /> : <FileText size={18} style={{ color: 'var(--accent-text)' }} aria-hidden="true" />}
                         <div style={{ minWidth: 0 }}>
                           <h5 style={{ fontSize: '0.9rem', fontWeight: 700, margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{content.title}</h5>
                           {content.description && <p style={{ fontSize: '0.78rem', opacity: 0.6, margin: 0 }}>{content.description}</p>}
@@ -1880,7 +1804,7 @@ export default function ClassDashboard({
                         {content.viewUrl && (
                           <button
                             className="btn-primary"
-                            style={{ padding: '0.4rem 0.75rem', fontSize: '0.78rem', fontWeight: 700 }}
+                            style={{ padding: '0.4rem 0.75rem', fontSize: '0.78rem', fontWeight: 600 }}
                             onClick={() => {
                               setSelectedPackageDetail(null);
                               setSelectedDoc({ title: content.title, viewUrl: content.viewUrl, downloadUrl: content.downloadUrl || '#' });
@@ -1892,10 +1816,14 @@ export default function ClassDashboard({
                         {content.youtubeLink && (
                           <button
                             className="btn-primary"
-                            style={{ padding: '0.4rem 0.75rem', fontSize: '0.78rem', fontWeight: 700, background: '#ef4444' }}
+                            style={{ padding: '0.4rem 0.75rem', fontSize: '0.78rem', fontWeight: 600 }}
                             onClick={() => {
+                              const targetUrl = getWatchLink({
+                                premiumId: selectedPackageDetail.id,
+                                contentId: content.id,
+                              });
                               setSelectedPackageDetail(null);
-                              setSelectedVideo({ id: content.id, title: content.title, youtubeLink: content.youtubeLink, pdfUrl: null, chapterId: null, lectureNumber: 1 });
+                              router.push(targetUrl);
                             }}
                           >
                             Watch
@@ -1911,13 +1839,12 @@ export default function ClassDashboard({
                               alignItems: 'center',
                               justifyContent: 'center',
                               padding: '0.4rem',
-                              borderRadius: '6px',
+                              borderRadius: 'var(--radius-xs)',
                               border: '1px solid var(--surface-border)',
-                              color: 'var(--foreground)',
-                              opacity: 0.8
+                              color: 'var(--foreground)'
                             }}
                           >
-                            <Download size={14} />
+                            <Download size={14} aria-hidden="true" />
                           </a>
                         )}
                       </div>
@@ -1930,19 +1857,17 @@ export default function ClassDashboard({
         </div>
       )}
 
-      {/* ══════════════════════════════
-          MODAL: INLINE CHECKOUT
-      ══════════════════════════════ */}
+      {/* MODAL: INLINE CHECKOUT */}
       {checkoutItem && (
         <div className={styles.modalBackdrop} onClick={() => setCheckoutItem(null)}>
           <div className={styles.quizModal} onClick={e => e.stopPropagation()} style={{ maxWidth: '520px', width: '90%' }}>
             <div className={styles.modalHeader}>
               <div>
-                <span className={styles.modalEyebrow} style={{ color: "#f59e0b" }}>SECURE CHECKOUT</span>
+                <span className={styles.modalEyebrow} style={{ color: "var(--accent-text)" }}>Checkout</span>
                 <h3 className={styles.modalTitle}>{checkoutItem.title}</h3>
               </div>
-              <button className={styles.modalClose} onClick={() => setCheckoutItem(null)}>
-                <X size={20} />
+              <button className={styles.modalClose} onClick={() => setCheckoutItem(null)} aria-label="Close modal">
+                <X size={20} aria-hidden="true" />
               </button>
             </div>
 
@@ -2005,7 +1930,7 @@ export default function ClassDashboard({
                     type="submit"
                     disabled={isPurchasing}
                     className="btn-primary"
-                    style={{ padding: '0.85rem', width: '100%', fontWeight: 800, marginTop: '0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+                    style={{ padding: '0.85rem', width: '100%', fontWeight: 800, marginTop: '0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', whiteSpace: 'nowrap' }}
                   >
                     <FaShieldAlt /> Authorize Simulated Payment <FaChevronRight size={10} />
                   </button>
@@ -2022,19 +1947,19 @@ export default function ClassDashboard({
 
               {checkoutStep === 'success' && (
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem', padding: '1rem 0', textAlign: 'center' }}>
-                  <Award size={48} color="#10b981" />
+                  <Award size={48} style={{ color: 'var(--success)' }} aria-hidden="true" />
                   <h4>Access Unlocked!</h4>
                   <p>Your purchase is complete! Access to <strong>{checkoutItem.title}</strong> is now unlocked.</p>
                   <button
                     className="btn-primary"
-                    style={{ padding: '0.8rem 1.5rem', marginTop: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 800, width: '100%', justifyContent: 'center' }}
+                    style={{ padding: '0.8rem 1.5rem', marginTop: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, width: '100%', justifyContent: 'center' }}
                     onClick={() => {
                       const itemToOpen = checkoutItem;
                       setCheckoutItem(null);
                       handleOpenPremiumItem({ ...itemToOpen, unlocked: true });
                     }}
                   >
-                    <BookOpen size={16} /> Open Package Resources <ChevronRight size={14} />
+                    <BookOpen size={16} aria-hidden="true" /> Open Package Resources <ChevronRight size={14} aria-hidden="true" />
                   </button>
                 </div>
               )}
@@ -2043,19 +1968,17 @@ export default function ClassDashboard({
         </div>
       )}
 
-      {/* ══════════════════════════════
-          MODAL: QUIZ PLAYER
-      ══════════════════════════════ */}
+      {/* MODAL: QUIZ PLAYER */}
       {activeQuiz && (
         <div className={styles.modalBackdrop}>
           <div className={styles.quizModal} onClick={e => e.stopPropagation()}>
             <div className={styles.modalHeader}>
               <div>
-                <span className={styles.modalEyebrow} style={{ color: "#ec4899" }}>Practice Quiz</span>
+                <span className={styles.modalEyebrow} style={{ color: "var(--accent-text)" }}>Practice Quiz</span>
                 <h3 className={styles.modalTitle}>{activeQuiz.title}</h3>
               </div>
-              <button className={styles.modalClose} onClick={() => setActiveQuiz(null)}>
-                <X size={20} />
+              <button className={styles.modalClose} onClick={() => setActiveQuiz(null)} aria-label="Close quiz player">
+                <X size={20} aria-hidden="true" />
               </button>
             </div>
 
@@ -2072,7 +1995,7 @@ export default function ClassDashboard({
                   <p className={styles.quizQuestion}>{activeQuiz.questions[questionIndex].questionText}</p>
 
                   {activeQuiz.questions[questionIndex].imageUrl && (
-                    <div style={{ marginBottom: "1rem", borderRadius: "10px", overflow: "hidden", border: "1px solid var(--surface-border)", background: "rgba(0,0,0,0.12)", display: "flex", justifyContent: "center", padding: "0.5rem" }}>
+                    <div style={{ marginBottom: "1rem", borderRadius: "var(--radius-md)", overflow: "hidden", border: "1px solid var(--surface-border)", background: "var(--surface-card)", display: "flex", justifyContent: "center", padding: "0.5rem" }}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={activeQuiz.questions[questionIndex].imageUrl!}
@@ -2143,27 +2066,27 @@ export default function ClassDashboard({
                               <CheckCircle2 size={16} /> Correct!
                             </span>
                           ) : (
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                              <XCircle size={16} /> Wrong — Correct answer: {correctText}
-                            </span>
-                          )}
-                        </div>
-                        {qItem.explanation && (
-                          <div className={styles.quizExplain}>
-                            <strong>Explanation:</strong>
-                            <p>{qItem.explanation}</p>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                                <XCircle size={16} aria-hidden="true" /> Incorrect. Correct answer: {correctText}
+                              </span>
+                            )}
                           </div>
-                        )}
-                        <button className={styles.nextBtn} onClick={nextQuestion}>
-                          {questionIndex + 1 === activeQuiz.questions.length ? "Finish" : "Next →"}
-                        </button>
-                      </>
-                    );
-                  })()}
-                </>
-              ) : (
-                <div className={styles.quizResult}>
-                  <Award size={48} color="#f59e0b" />
+                          {qItem.explanation && (
+                            <div className={styles.quizExplain}>
+                              <strong>Explanation:</strong>
+                              <p>{qItem.explanation}</p>
+                            </div>
+                          )}
+                          <button className={styles.nextBtn} onClick={nextQuestion}>
+                            {questionIndex + 1 === activeQuiz.questions.length ? "Finish" : "Next question"}
+                          </button>
+                        </>
+                      );
+                    })()}
+                  </>
+                ) : (
+                  <div className={styles.quizResult}>
+                    <Award size={48} style={{ color: 'var(--warning)' }} aria-hidden="true" />
                   <h3>Quiz Complete!</h3>
                   <div className={styles.quizScore}>{quizScore} / {activeQuiz.questions.length}</div>
                   <div className={styles.quizReview}>

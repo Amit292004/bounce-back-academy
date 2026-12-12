@@ -32,70 +32,61 @@ export function getSubjectMeta(name: string) {
   const n = name.toLowerCase();
   if (n.includes('math')) {
     return {
-      icon: <Calculator size={26} />,
-      bg: 'rgba(99, 102, 241, 0.12)',
-      color: '#6366f1',
+      icon: <Calculator size={24} aria-hidden="true" />,
+      bg: 'var(--accent-soft)',
+      color: 'var(--accent-text)',
       category: 'STEM',
     };
   }
   if (n.includes('physics')) {
     return {
-      icon: <Atom size={26} />,
-      bg: 'rgba(59, 130, 246, 0.12)',
-      color: '#3b82f6',
+      icon: <Atom size={24} aria-hidden="true" />,
+      bg: 'var(--accent-soft)',
+      color: 'var(--accent-text)',
       category: 'Science',
     };
   }
-  if (n.includes('chemistry')) {
+  if (n.includes('chemistry') || n.includes('science')) {
     return {
-      icon: <FlaskConical size={26} />,
-      bg: 'rgba(16, 185, 129, 0.12)',
-      color: '#10b981',
-      category: 'Science',
-    };
-  }
-  if (n.includes('science')) {
-    return {
-      icon: <FlaskConical size={26} />,
-      bg: 'rgba(16, 185, 129, 0.12)',
-      color: '#10b981',
+      icon: <FlaskConical size={24} aria-hidden="true" />,
+      bg: 'var(--accent-soft)',
+      color: 'var(--accent-text)',
       category: 'Science',
     };
   }
   if (n.includes('computer')) {
     return {
-      icon: <Code2 size={26} />,
-      bg: 'rgba(168, 85, 247, 0.12)',
-      color: '#a855f7',
+      icon: <Code2 size={24} aria-hidden="true" />,
+      bg: 'var(--accent-soft)',
+      color: 'var(--accent-text)',
       category: 'Technology',
     };
   }
   if (n.includes('social')) {
     return {
-      icon: <Globe2 size={26} />,
-      bg: 'rgba(245, 158, 11, 0.12)',
-      color: '#f59e0b',
+      icon: <Globe2 size={24} aria-hidden="true" />,
+      bg: 'var(--accent-soft)',
+      color: 'var(--accent-text)',
       category: 'Humanities',
     };
   }
   if (n.includes('english') || n.includes('hindi')) {
     return {
-      icon: <Languages size={26} />,
-      bg: 'rgba(236, 72, 153, 0.12)',
-      color: '#ec4899',
+      icon: <Languages size={24} aria-hidden="true" />,
+      bg: 'var(--accent-soft)',
+      color: 'var(--accent-text)',
       category: 'Languages',
     };
   }
   return {
-    icon: <BookOpen size={26} />,
-    bg: 'rgba(99, 102, 241, 0.12)',
-    color: '#6366f1',
+    icon: <BookOpen size={24} aria-hidden="true" />,
+    bg: 'var(--accent-soft)',
+    color: 'var(--accent-text)',
     category: 'General',
   };
 }
 
 export default function SubjectCard({
-  id,
   name,
   chaptersCount,
   notesCount,
@@ -103,7 +94,6 @@ export default function SubjectCard({
   papersCount,
   quizzesCount,
   onClick,
-  featured = false,
 }: SubjectCardProps) {
   const meta = getSubjectMeta(name);
   const totalResources = notesCount + videosCount + papersCount + quizzesCount;

@@ -1,9 +1,9 @@
 /* ── Main Container: Aligned with 1200px Homepage Standard ── */
 .container {
-  max-width: 1200px;
+  max-width: var(--container-max);
   margin: 0 auto;
   width: 100%;
-  padding: 2.5rem 1.5rem 5rem;
+  padding: 2.5rem var(--container-gutter) 5rem;
   box-sizing: border-box;
   min-height: calc(100vh - 80px);
 }
@@ -126,6 +126,21 @@
   font-weight: 600;
   box-shadow: none;
   border: 1px solid var(--surface-border);
+}
+
+.tabCount {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+  background: var(--pill-count-bg);
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.segmentedBtnActive .tabCount {
+  background: var(--surface-highlight);
+  color: var(--foreground);
 }
 
 :global(.light) .segmentedBtnActive {
@@ -373,52 +388,50 @@
 .productCard {
   background: var(--surface);
   border: 1px solid var(--surface-border);
-  border-radius: 14px;
-  padding: 1.3rem;
+  border-radius: var(--radius-lg);
+  padding: 1.25rem;
   display: flex;
   flex-direction: column;
   height: 100%;
   box-sizing: border-box;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
   position: relative;
-}
-
-:global(.light) .productCard {
-  background: var(--surface);
-  border-color: var(--surface-border);
-  box-shadow: none;
+  box-shadow: var(--shadow-sm);
 }
 
 .productCard:hover {
   background: var(--surface-card);
-  border-color: color-mix(in srgb, var(--foreground) 20%, transparent);
-  box-shadow: none;
+  border-color: var(--surface-border-strong);
 }
 
-:global(.light) .productCard:hover {
-  background: var(--surface-card);
-  border-color: rgba(0, 0, 0, 0.2);
-  box-shadow: none;
+.productCardEnrolled {
+  border-color: var(--success-border);
 }
 
 /* ── Product Card Banner / Image ── */
+.imageLink {
+  display: block;
+  text-decoration: none;
+  margin-bottom: 0.9rem;
+  border-radius: var(--radius-sm);
+}
+
+.imageLink:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 .imageWrapper {
   width: 100%;
   aspect-ratio: 16 / 9;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
   background: var(--surface-card);
   border: 1px solid var(--surface-border);
-  margin-bottom: 0.85rem;
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-:global(.light) .imageWrapper {
-  background: #f4f4f5;
-  border-color: rgba(0, 0, 0, 0.08);
 }
 
 .cardCoverImg {
@@ -426,7 +439,7 @@
   height: 100%;
   object-fit: cover;
   display: block;
-  transition: transform 0.25s ease;
+  transition: transform var(--dur-short) var(--ease-out);
 }
 
 .productCard:hover .cardCoverImg {
@@ -440,67 +453,77 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.45rem;
+  gap: 0.55rem;
   color: var(--secondary);
-  background: color-mix(in srgb, var(--surface-highlight) 50%, transparent);
+  background: radial-gradient(circle at 50% 35%, var(--accent-soft), transparent 72%), var(--surface-card);
+  padding: 1rem;
+  box-sizing: border-box;
+}
+
+.placeholderIconRing {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--surface-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.placeholderLabel {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--secondary);
 }
 
 .cardTop {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+  align-items: center;
+  justify-content: flex-start;
   gap: 0.65rem;
   margin-bottom: 0.75rem;
 }
 
 .cardIconBox {
-  width: 38px;
-  height: 38px;
-  border-radius: 9px;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--surface-border);
   background: var(--background);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: border-color 0.15s ease;
-}
-
-:global(.light) .cardIconBox {
-  background: var(--background);
-  border-color: var(--surface-border);
+  transition: border-color var(--dur-micro) var(--ease-out);
 }
 
 .cardBadges {
   display: flex;
-  gap: 0.35rem;
+  gap: 0.4rem;
   flex-wrap: wrap;
   align-items: center;
   flex: 1;
+  min-width: 0;
 }
 
 .cardBadge {
-  font-size: 0.68rem;
-  font-weight: 500;
-  padding: 0.18rem 0.48rem;
-  border-radius: 5px;
-  background: rgba(255, 255, 255, 0.05);
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.22rem 0.52rem;
+  border-radius: var(--radius-xs);
+  background: var(--surface-tint);
   border: 1px solid var(--surface-border);
-  color: var(--foreground);
+  color: var(--secondary);
   line-height: 1.2;
 }
 
-:global(.light) .cardBadge {
-  background: #f4f4f5;
-  border-color: rgba(0, 0, 0, 0.09);
-  color: #52525b;
-}
-
 .cardTypeBadge {
-  font-size: 0.66rem;
+  font-size: 0.68rem;
   font-weight: 700;
-  padding: 0.18rem 0.5rem;
-  border-radius: 5px;
+  padding: 0.22rem 0.52rem;
+  border-radius: var(--radius-xs);
   line-height: 1.2;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -509,60 +532,50 @@
   border: 1px solid var(--surface-border);
 }
 
-.cardPriceBadge {
-  font-size: 0.78rem;
-  font-weight: 700;
-  padding: 0.18rem 0.5rem;
-  border-radius: 5px;
-  background: var(--surface-card);
-  border: 1px solid var(--surface-border);
-  color: var(--foreground);
-  font-variant-numeric: tabular-nums;
-  flex-shrink: 0;
+.cardTitleLink {
+  text-decoration: none;
+  color: inherit;
+  display: block;
+  border-radius: var(--radius-xs);
 }
 
-:global(.light) .cardPriceBadge {
-  background: #f4f4f5;
-  border-color: rgba(0, 0, 0, 0.1);
-  color: #09090b;
+.cardTitleLink:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .cardTitle {
-  font-size: 0.95rem;
-  font-weight: 600;
-  line-height: 1.38;
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  font-weight: 700;
+  line-height: 1.35;
   color: var(--foreground);
-  margin: 0 0 0.35rem;
+  margin: 0 0 0.4rem;
   display: -webkit-box;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  min-height: 2.65rem;
-}
-
-:global(.light) .cardTitle {
-  color: #09090b;
+  min-height: 2.75rem;
 }
 
 .cardDesc {
-  font-size: 0.76rem;
+  font-size: 0.82rem;
   color: var(--secondary);
-  line-height: 1.45;
-  margin-bottom: 0.85rem;
+  line-height: 1.48;
+  margin: 0 0 0.9rem;
   display: -webkit-box;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-}
-
-:global(.light) .cardDesc {
-  color: var(--secondary);
+  min-height: 2.43rem;
 }
 
 .featuresList {
   list-style: none;
   padding: 0;
-  margin: 0 0 0.85rem;
+  margin: 0 0 0.9rem;
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
@@ -571,20 +584,16 @@
 .featureItem {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
-  font-size: 0.74rem;
+  gap: 0.45rem;
+  font-size: 0.76rem;
   color: var(--secondary);
-  line-height: 1.3;
+  line-height: 1.35;
 }
 
 .checkIcon {
-  color: #34d399;
+  color: var(--success);
   font-size: 0.75rem;
   flex-shrink: 0;
-}
-
-:global(.light) .checkIcon {
-  color: #047857;
 }
 
 .cardDivider {
@@ -594,47 +603,102 @@
   margin-bottom: 0.85rem;
 }
 
-:global(.light) .cardDivider {
-  background: var(--surface-border);
-}
-
 .pricingRow {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  margin-bottom: 0.75rem;
+  gap: 0.65rem;
+  margin-bottom: 0.85rem;
 }
 
 .priceCol {
   display: flex;
   flex-direction: column;
+  gap: 0.15rem;
 }
 
 .priceLabel {
-  font-size: 0.62rem;
-  font-weight: 500;
-  color: var(--secondary);
+  font-size: 0.64rem;
+  font-weight: 600;
+  color: var(--muted);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
 }
 
-.priceVal {
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: var(--foreground);
+.priceValues {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
   font-variant-numeric: tabular-nums;
 }
 
-:global(.light) .priceVal {
-  color: #09090b;
+.priceVal {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--foreground);
 }
 
 .priceOriginal {
   font-size: 0.82rem;
-  color: var(--secondary);
+  color: var(--muted);
   text-decoration: line-through;
-  margin-left: 0.45rem;
-  opacity: 0.85;
+}
+
+.enrolledBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--success);
+  background: var(--success-soft);
+  border: 1px solid var(--success-border);
+  padding: 0.22rem 0.55rem;
+  border-radius: var(--radius-xs);
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+
+.discountBadge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--success);
+  background: var(--success-soft);
+  border: 1px solid var(--success-border);
+  padding: 0.22rem 0.55rem;
+  border-radius: var(--radius-xs);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.clearEmptyBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  padding: 0 1.25rem;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 0.84rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: opacity var(--dur-micro) var(--ease-out);
+}
+
+.clearEmptyBtn:hover {
+  opacity: 0.9;
+}
+
+.clearEmptyBtn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 /* ── Empty State ── */
@@ -767,7 +831,103 @@
   color: var(--foreground);
   padding-top: 0.5rem;
   margin-top: 0.5rem;
+}
+
+.receiptDivider {
+  border: none;
   border-top: 1px dashed var(--surface-border);
+  margin: 0.65rem 0 0.25rem;
+}
+
+.formGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.formLabel {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--secondary);
+  text-transform: uppercase;
+}
+
+.formInput {
+  width: 100%;
+  padding: 0.72rem 0.9rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--surface-border);
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: 0.88rem;
+  outline: none;
+  box-sizing: border-box;
+  font-family: inherit;
+  transition: border-color var(--dur-micro) var(--ease-out);
+}
+
+.formInput:focus {
+  border-color: var(--focus-ring);
+}
+
+.loadingContainer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+  gap: 0.75rem;
+  text-align: center;
+}
+
+.spinner {
+  width: 36px;
+  height: 36px;
+  border: 3px solid var(--surface-border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+.loadingText {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.loadingSubtext {
+  font-size: 0.8rem;
+  color: var(--secondary);
+}
+
+.successContainer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 1rem 0.5rem;
+  gap: 0.75rem;
+}
+
+.successIcon {
+  font-size: 2.5rem;
+  color: var(--success);
+}
+
+.successTitle {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--foreground);
+  margin: 0;
+}
+
+.successText {
+  font-size: 0.88rem;
+  color: var(--secondary);
+  line-height: 1.5;
+  margin: 0 0 0.5rem;
 }
 
 .payTabs {
@@ -844,7 +1004,7 @@
 /* ── Mobile Layout Optimization (≤ 640px) ── */
 @media (max-width: 640px) {
   .container {
-    padding: 1.25rem 1rem calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    padding: 1.25rem var(--container-gutter) calc(5.5rem + env(safe-area-inset-bottom, 0px));
   }
 
   .header {
@@ -933,6 +1093,14 @@
 
   .productCard {
     padding: 1rem;
-    border-radius: 10px;
+    border-radius: var(--radius-md);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .productCard,
+  .cardCoverImg {
+    transition: none;
+    transform: none;
   }
 }

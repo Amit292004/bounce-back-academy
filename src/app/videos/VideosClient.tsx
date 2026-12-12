@@ -4,9 +4,9 @@ import { useState, useEffect, useCallback, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { FaYoutube, FaTimes } from 'react-icons/fa';
-import { Play, X, Layers, FileText } from 'lucide-react';
-import PWVideoPlayer from '@/components/video/PWVideoPlayer';
+import { Play, Layers, FileText } from 'lucide-react';
 import InteractionButtons from '@/components/InteractionButtons';
+import { getWatchLink, getViewLink } from '@/lib/utils';
 import { logger } from '@/lib/logger';
 import { fetchPublicList, fetchStudentMe, getCachedStudentMe } from '@/lib/clientCache';
 import { recordStudyAction, saveLastActivity } from '@/lib/studyProgress';
@@ -50,7 +50,6 @@ function VideosContent({ initialVideos = [] }: { initialVideos?: Video[] }) {
   const [selectedChapter, setSelectedChapter] = useState(searchParams.get('chapter') || '');
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authReady, setAuthReady] = useState(initialVideos.length > 0);
-  const [activePlayerVideo, setActivePlayerVideo] = useState<Video | null>(null);
 
   const normalizeClass = (c: string) => (c || '').toLowerCase().replace(/^class\s*/i, '').trim();
   const resolveClassOption = (rawClass: string, list: Course[]) => {
@@ -159,17 +158,6 @@ function VideosContent({ initialVideos = [] }: { initialVideos?: Video[] }) {
     if (authReady) fetchVideos();
   }, [authReady, fetchVideos]);
 
-  // Handle ESC key to close modal
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && activePlayerVideo) {
-        setActivePlayerVideo(null);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activePlayerVideo]);
-
   const currentClassName = selectedCategory;
   const filteredChapters = chapters.filter(ch =>
     (currentClassName && currentClassName !== 'General'
@@ -178,15 +166,15 @@ function VideosContent({ initialVideos = [] }: { initialVideos?: Video[] }) {
     (selectedSubject ? ch.subjectId === selectedSubject : true)
   );
 
-  const openVideoPlayer = (video: Video) => {
-    setActivePlayerVideo(video);
+  const trackVideoLaunch = (video: Video) => {
+    const watchHref = getWatchLink({ id: video.id });
     recordStudyAction(20);
     saveLastActivity({
       type: 'VIDEO',
       id: video.id,
       title: video.title,
       subtitle: `${video.category}${video.subject ? ` · ${video.subject.name}` : ''}`,
-      href: `/videos?class=${encodeURIComponent(video.category)}${video.subject ? `&subject=${encodeURIComponent(video.subject.id)}` : ''}`,
+      href: watchHref,
       className: video.category,
       subject: video.subject?.name,
     });
@@ -324,17 +312,26 @@ function VideosContent({ initialVideos = [] }: { initialVideos?: Video[] }) {
           {videos.map((video) => {
             const videoId = getYoutubeId(video.youtubeLink);
             const thumbUrl = videoId ? `https://img.youtube.com/vi/${videoId}/hqdefault.jpg` : null;
+            const watchHref = getWatchLink({ id: video.id });
+            const notesHref = video.pdfUrl
+              ? (() => {
+                  const base = getViewLink(video.pdfUrl);
+                  return base.startsWith('/view') ? `${base}&title=${encodeURIComponent(`${video.title} - Notes`)}` : base;
+                })()
+              : null;
 
             return (
               <div
                 key={video.id}
                 className={styles.videoCard}
               >
-                {/* Interactive High-Def Thumbnail with PW Video Player Launcher */}
-                <div 
+                {/* Interactive High-Def Thumbnail linking to dedicated Video Player page */}
+                <Link
+                  href={watchHref}
+                  onClick={() => trackVideoLaunch(video)}
                   className={styles.thumbnailContainer}
-                  onClick={() => openVideoPlayer(video)}
-                  title={`Play "${video.title}" in Theater Player`}
+                  style={{ display: 'block', textDecoration: 'none' }}
+                  title={`Watch "${video.title}"`}
                 >
                   {thumbUrl ? (
                     <img 
@@ -361,22 +358,24 @@ function VideosContent({ initialVideos = [] }: { initialVideos?: Video[] }) {
                       <span>Lecture {video.lectureNumber}</span>
                     </div>
                   )}
-                </div>
+                </Link>
 
                 <div className={styles.cardBody}>
                   <div>
-                    <h3 
-                      onClick={() => openVideoPlayer(video)}
-                      className={styles.cardTitle}
-                      title={video.title}
-                    >
-                      {video.title}
+                    <h3 className={styles.cardTitle} title={video.title}>
+                      <Link
+                        href={watchHref}
+                        onClick={() => trackVideoLaunch(video)}
+                        style={{ color: 'inherit', textDecoration: 'none' }}
+                      >
+                        {video.title}
+                      </Link>
                     </h3>
 
                     <div className={styles.cardBadges}>
                       <span className={styles.cardBadge}>{video.category}</span>
                       {video.subject && (
-                        <span className={styles.cardBadge} style={{ color: 'var(--primary)' }}>{video.subject.name}</span>
+                        <span className={styles.cardBadge} style={{ color: 'var(--accent-text)' }}>{video.subject.name}</span>
                       )}
                       {video.chapter && (
                         <span className={styles.cardBadge}>Ch {video.chapter.number}</span>
@@ -398,23 +397,34 @@ function VideosContent({ initialVideos = [] }: { initialVideos?: Video[] }) {
                       />
                     </div>
                     <div className={styles.cardActions}>
-                      <button
-                        onClick={() => openVideoPlayer(video)}
+                      <Link
+                        href={watchHref}
+                        onClick={() => trackVideoLaunch(video)}
                         className={styles.btnDownload}
                         aria-label={`Watch ${video.title}`}
                       >
                         <Play size={12} fill="currentColor" /> Watch
-                      </button>
-                      {video.pdfUrl && (
-                        <a
-                          href={video.pdfUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className={styles.btnView}
-                          aria-label={`Notes PDF for ${video.title}`}
-                        >
-                          <FileText size={12} /> Notes PDF
-                        </a>
+                      </Link>
+                      {notesHref && (
+                        notesHref.startsWith('/view') ? (
+                          <Link
+                            href={notesHref}
+                            className={styles.btnView}
+                            aria-label={`Notes PDF for ${video.title}`}
+                          >
+                            <FileText size={12} /> Notes PDF
+                          </Link>
+                        ) : (
+                          <a
+                            href={notesHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={styles.btnView}
+                            aria-label={`Notes PDF for ${video.title}`}
+                          >
+                            <FileText size={12} /> Notes PDF
+                          </a>
+                        )
                       )}
                     </div>
                   </div>
@@ -422,78 +432,6 @@ function VideosContent({ initialVideos = [] }: { initialVideos?: Video[] }) {
               </div>
             );
           })}
-        </div>
-      )}
-
-      {/* ── PW Video Player Theater Modal ── */}
-      {activePlayerVideo && (
-        <div className={styles.modalBackdrop} onClick={() => setActivePlayerVideo(null)}>
-          <div className={styles.modalDialog} onClick={e => e.stopPropagation()}>
-            <div className={styles.modalHeader}>
-              <div>
-                <span style={{ fontSize: '0.72rem', color: '#fb923c', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                  {activePlayerVideo.category} {activePlayerVideo.subject ? `· ${activePlayerVideo.subject.name}` : ''} {activePlayerVideo.lectureNumber ? `· Lecture ${activePlayerVideo.lectureNumber}` : ''}
-                </span>
-                <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#fff', marginTop: '2px' }}>
-                  {activePlayerVideo.title}
-                </h3>
-              </div>
-              <button 
-                className={styles.modalCloseBtn} 
-                onClick={() => setActivePlayerVideo(null)}
-                title="Close Player (Esc)"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className={styles.modalPlayerBody}>
-              <PWVideoPlayer
-                youtubeUrl={activePlayerVideo.youtubeLink}
-                title={activePlayerVideo.title}
-                subtitle={`${activePlayerVideo.category}${activePlayerVideo.subject ? ` · ${activePlayerVideo.subject.name}` : ''}`}
-                pdfNotesUrl={activePlayerVideo.pdfUrl}
-                autoPlay={true}
-                onBack={() => setActivePlayerVideo(null)}
-              />
-            </div>
-
-            <div className={styles.modalFooter}>
-              <InteractionButtons
-                targetId={activePlayerVideo.id}
-                targetType="VIDEO"
-                initialLikes={activePlayerVideo.likesCount}
-                initialShares={activePlayerVideo.sharesCount}
-                initialFavorites={activePlayerVideo.favoritesCount}
-                isLiked={activePlayerVideo.isLiked}
-                isFavorited={activePlayerVideo.isFavorited}
-                isAuthenticated={isAuthenticated}
-              />
-              {activePlayerVideo.pdfUrl && (
-                <a
-                  href={activePlayerVideo.pdfUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="haptic-btn"
-                  style={{
-                    fontSize: '0.85rem',
-                    background: 'var(--surface-card)',
-                    color: 'var(--foreground)',
-                    textDecoration: 'none',
-                    border: '1px solid var(--surface-border)',
-                    padding: '0.4rem 1rem',
-                    borderRadius: 'var(--radius-sm)',
-                    fontWeight: 600,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px'
-                  }}
-                >
-                  Download Lecture Notes
-                </a>
-              )}
-            </div>
-          </div>
         </div>
       )}
     </div>

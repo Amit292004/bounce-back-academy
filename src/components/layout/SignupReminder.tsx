@@ -1,27 +1,33 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { X } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { ArrowRight, X } from 'lucide-react';
 import { fetchPublicBranding, fetchStudentMe } from '@/lib/clientCache';
+import styles from './SignupReminder.module.css';
+
+const ENTER_EASE = [0.22, 1, 0.36, 1] as const;
+const EXIT_EASE = [0.4, 0, 1, 1] as const;
 
 export default function SignupReminder() {
   const [visible, setVisible] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(true); // default true = hidden until confirmed logged-out
   const [siteLogo, setSiteLogo] = useState<string | null>(null);
+  const prefersReducedMotion = useReducedMotion();
 
   useEffect(() => {
     const checkAuth = async () => {
       try {
         const data = await fetchStudentMe();
         if (data.authenticated === true) {
-          setIsLoggedIn(true); // logged in → never show banner
+          setIsLoggedIn(true); // logged in -> never show banner
           return;
         }
         setIsLoggedIn(false);
       } catch {
-        setIsLoggedIn(true); // network error → assume logged in, don't annoy users
+        setIsLoggedIn(true); // network error -> assume logged in, don't annoy users
       }
     };
 
@@ -31,7 +37,9 @@ export default function SignupReminder() {
         if (data.siteLogo) {
           setSiteLogo(data.siteLogo);
         }
-      } catch { }
+      } catch {
+        // Fallback to local /logo.png
+      }
     };
 
     checkAuth();
@@ -39,242 +47,97 @@ export default function SignupReminder() {
   }, []);
 
   useEffect(() => {
-    if (isLoggedIn) return; // logged in → do nothing
+    if (isLoggedIn) return; // logged in -> do nothing
     if (sessionStorage.getItem('signup_reminder_dismissed')) return; // already dismissed
     const timer = setTimeout(() => setVisible(true), 5000);
     return () => clearTimeout(timer);
   }, [isLoggedIn]);
 
-  const handleDismiss = () => {
+  const handleDismiss = useCallback(() => {
     setVisible(false);
     sessionStorage.setItem('signup_reminder_dismissed', 'true');
-  };
+  }, []);
 
-  // Double guard: never render if logged in or not yet visible
-  if (!visible || isLoggedIn) return null;
+  useEffect(() => {
+    if (!visible) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        handleDismiss();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [visible, handleDismiss]);
+
+  if (isLoggedIn) return null;
 
   return (
-    <>
-      <style>{`
-        @keyframes sr-slideUp {
-          from { opacity: 0; transform: translateX(-50%) translateY(18px); }
-          to   { opacity: 1; transform: translateX(-50%) translateY(0); }
-        }
-
-        .sr-outer {
-          position: fixed;
-          bottom: 1.5rem;
-          left: 50%;
-          transform: translateX(-50%);
-          z-index: 9999;
-          width: calc(100% - 2rem);
-          max-width: 520px;
-          animation: sr-slideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-          transition: bottom 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
-        }
-
-        body.mobile-drawer-open .sr-outer {
-          opacity: 0;
-          pointer-events: none;
-          visibility: hidden;
-        }
-
-        @media (max-width: 768px) {
-          .sr-outer {
-            bottom: calc(4.5rem + env(safe-area-inset-bottom));
+    <AnimatePresence>
+      {visible && (
+        <motion.div
+          key="signup-reminder"
+          className={styles.outer}
+          role="region"
+          aria-label="Account signup reminder"
+          initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.97 }}
+          animate={
+            prefersReducedMotion
+              ? { opacity: 1, transition: { duration: 0.18 } }
+              : {
+                  opacity: 1,
+                  y: 0,
+                  scale: 1,
+                  transition: { duration: 0.26, ease: ENTER_EASE },
+                }
           }
-        }
-
-        .sr-border {
-          padding: 1.5px;
-          border-radius: 18px;
-          background: var(--primary);
-          box-shadow: var(--shadow-glow-lg);
-        }
-
-        .sr-card {
-          border-radius: 17px;
-          background: var(--surface);
-          backdrop-filter: blur(8px) saturate(140%);
-          -webkit-backdrop-filter: blur(8px) saturate(140%);
-          padding: 0.9rem 1.1rem;
-          display: flex;
-          align-items: center;
-          gap: 0.9rem;
-          position: relative;
-          overflow: hidden;
-        }
-
-        .sr-card::before {
-          content: '';
-          position: absolute;
-          inset: 0;
-          background: linear-gradient(
-            135deg,
-            color-mix(in srgb, var(--primary) 8%, transparent) 0%,
-            transparent 100%
-          );
-          pointer-events: none;
-          border-radius: inherit;
-        }
-
-        .sr-icon {
-          width: 44px;
-          height: 44px;
-          border-radius: 12px;
-          background: color-mix(in srgb, var(--primary) 10%, transparent);
-          border: 1px solid color-mix(in srgb, var(--primary) 20%, transparent);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          flex-shrink: 0;
-          position: relative;
-          z-index: 1;
-          box-shadow: 0 4px 12px color-mix(in srgb, var(--primary) 15%, transparent);
-        }
-        .sr-icon-img {
-          width: 24px;
-          height: 24px;
-          object-fit: contain;
-        }
-
-        .sr-body {
-          flex: 1;
-          min-width: 0;
-          position: relative;
-          z-index: 1;
-        }
-
-        .sr-title {
-          font-size: 0.875rem;
-          font-weight: 700;
-          color: var(--foreground);
-          margin: 0 0 0.18rem;
-          display: flex;
-          align-items: center;
-          gap: 0.45rem;
-          flex-wrap: wrap;
-        }
-
-        .sr-badge {
-          font-size: 0.58rem;
-          font-weight: 800;
-          background: linear-gradient(135deg, #10b981, #059669);
-          color: #fff;
-          padding: 2px 7px;
-          border-radius: 999px;
-          letter-spacing: 0.06em;
-          text-transform: uppercase;
-        }
-
-        .sr-sub {
-          font-size: 0.75rem;
-          color: var(--secondary);
-          margin: 0;
-          line-height: 1.4;
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-        }
-
-        .sr-cta {
-          display: inline-flex;
-          align-items: center;
-          gap: 0.35rem;
-          padding: 0.5rem 1.1rem;
-          border-radius: 10px;
-          font-size: 0.8rem;
-          font-weight: 700;
-          color: var(--primary-foreground);
-          text-decoration: none;
-          white-space: nowrap;
-          flex-shrink: 0;
-          background: var(--primary);
-          box-shadow: var(--shadow-glow);
-          transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-          position: relative;
-          z-index: 1;
-          border: none;
-          cursor: pointer;
-        }
-        .sr-cta:hover {
-          transform: translateY(-2px) scale(1.04);
-          background: var(--primary-hover);
-          box-shadow: var(--shadow-glow-lg);
-        }
-        .sr-cta:active {
-          transform: scale(0.97);
-        }
-
-        .sr-close {
-          position: absolute;
-          top: -10px;
-          right: -10px;
-          width: 26px;
-          height: 26px;
-          border-radius: 50%;
-          background: var(--surface);
-          border: 1.5px solid var(--surface-border);
-          color: var(--foreground);
-          opacity: 0.9;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          font-size: 0.65rem;
-          font-weight: 800;
-          transition: all 0.2s ease;
-          z-index: 100;
-          line-height: 1;
-          box-shadow: 0 2px 8px rgba(0,0,0,0.15);
-        }
-        .sr-close:hover {
-          opacity: 1;
-          transform: rotate(90deg) scale(1.15);
-          background: var(--error);
-          color: white;
-          border-color: var(--error);
-        }
-
-        @media (max-width: 400px) {
-          .sr-sub { display: none; }
-          .sr-card { gap: 0.65rem; padding: 0.75rem 0.85rem; }
-          .sr-cta { padding: 0.45rem 0.85rem; font-size: 0.75rem; }
-        }
-      `}</style>
-
-      <div className="sr-outer">
-        {/* Close button OUTSIDE clipping containers */}
-        <button onClick={handleDismiss} className="sr-close" aria-label="Dismiss">
-          <X size={12} />
-        </button>
-
-        <div className="sr-border">
-          <div className="sr-card">
-            <div className="sr-icon">
-              <Image 
-                src={siteLogo || "/logo.png"} 
-                alt="Bounce Back Academy Logo" 
-                width={24}
-                height={24}
-                className="sr-icon-img"
+          exit={
+            prefersReducedMotion
+              ? { opacity: 0, transition: { duration: 0.12 } }
+              : {
+                  opacity: 0,
+                  y: 10,
+                  scale: 0.98,
+                  transition: { duration: 0.16, ease: EXIT_EASE },
+                }
+          }
+        >
+          <div className={styles.card}>
+            <div className={styles.iconWrap}>
+              <Image
+                src={siteLogo || "/logo.png"}
+                alt="Bounce Back Academy Logo"
+                width={26}
+                height={26}
+                className={styles.iconImg}
               />
             </div>
-            <div className="sr-body">
-              <p className="sr-title">
-                Create your free account!
-                <span className="sr-badge">Free</span>
-              </p>
-              <p className="sr-sub">
-                Save favorites, track progress &amp; unlock all study materials.
+
+            <div className={styles.body}>
+              <p className={styles.title}>Save your study progress</p>
+              <p className={styles.sub}>
+                Keep notes, past papers, and test history across devices.
               </p>
             </div>
-            <Link href="/register" onClick={handleDismiss} className="sr-cta">
-              Get Started →
-            </Link>
+
+            <div className={styles.actions}>
+              <Link href="/register" onClick={handleDismiss} className={styles.cta}>
+                <span>Create account</span>
+                <ArrowRight size={14} className={styles.ctaIcon} aria-hidden="true" />
+              </Link>
+
+              <button
+                type="button"
+                onClick={handleDismiss}
+                className={styles.closeBtn}
+                aria-label="Dismiss signup reminder"
+                title="Dismiss"
+              >
+                <X size={15} aria-hidden="true" />
+              </button>
+            </div>
           </div>
-        </div>
-      </div>
-    </>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

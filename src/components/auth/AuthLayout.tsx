@@ -1,9 +1,11 @@
 "use client";
 
-import React from 'react';
+import React, { useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen } from 'lucide-react';
+import { GrainGradient } from '@paper-design/shaders-react';
+import { motion, useReducedMotion } from 'framer-motion';
 import ThemeToggle from '@/components/ThemeToggle';
 import styles from './AuthLayout.module.css';
 
@@ -20,6 +22,16 @@ export interface AuthLayoutProps {
   children: React.ReactNode;
 }
 
+const subscribe = () => () => {};
+const SHADER_COLORS = ['#FFFFFF', '#FC7819', '#FC7819', '#FFFFFF'];
+
+function formatSentenceCase(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  const lower = trimmed.toLowerCase();
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
+}
+
 export default function AuthLayout({
   contextualBadge = 'STUDENT ACCOUNT',
   title,
@@ -33,6 +45,8 @@ export default function AuthLayout({
   children,
 }: AuthLayoutProps) {
   const currentYear = new Date().getFullYear();
+  const shouldReduceMotion = useReducedMotion();
+  const mounted = useSyncExternalStore(subscribe, () => true, () => false);
 
   const effectiveFormTitle = formTitle || title || 'Welcome back.';
   const effectiveFormSubtitle = formSubtitle !== undefined ? formSubtitle : subtitle;
@@ -41,73 +55,82 @@ export default function AuthLayout({
     editorialSubheadline ||
     'Access study resources, prepare for competitive exams, and develop practical skills with Bounce Back Academy.';
   const effectiveBreadcrumb = breadcrumbLabel || effectiveFormTitle;
+  const formattedContext = contextualBadge ? formatSentenceCase(contextualBadge) : '';
 
   const isWide = maxWidth === 'md' || maxWidth === 'wide';
 
   return (
     <div className={styles.splitShell}>
-      {/* =========================================================
-          LEFT PANEL: EDITORIAL BRAND CANVAS (40% VIEWPORT)
-          Pure Black (#000000), Disciplined Typography, Zero Noise
-          ========================================================= */}
+      {/* Left 40% Showcase Panel (21st.dev solaceui/auth-section-1 GrainGradient) */}
       <aside className={styles.brandPanel} aria-label="Brand Overview">
+        {mounted ? (
+          <GrainGradient
+            speed={shouldReduceMotion ? 0 : 0.75}
+            scale={1}
+            rotation={0}
+            offsetX={0}
+            offsetY={0}
+            softness={0.5}
+            intensity={0.5}
+            noise={0.25}
+            shape="corners"
+            frame={2854.5}
+            colors={SHADER_COLORS}
+            colorBack="#00000000"
+            className={styles.shaderCanvas}
+          />
+        ) : (
+          <div className={styles.brandGlowFallback} aria-hidden="true" />
+        )}
+        <div className={styles.brandScrim} aria-hidden="true" />
+
         <div className={styles.brandPanelInner}>
-          {/* Top Brand Identity & Homepage Link */}
           <div className={styles.brandHeader}>
             <Link href="/" className={styles.brandLogoRow} title="Bounce Back Academy">
               <div className={styles.logoBadge}>
                 <Image
-                  src="/logo.png"
+                  src="/branding/bba-official-logo-transparent.png"
                   alt="Bounce Back Academy"
-                  width={28}
-                  height={28}
+                  width={26}
+                  height={26}
                   className={styles.logoImg}
                   priority
                 />
               </div>
-              <div className={styles.brandText}>
-                <span className={styles.brandTitle}>Bounce Back Academy</span>
-                <span className={styles.brandSubtitle}>Academic Resource Platform</span>
-              </div>
+              <span className={styles.brandTitle}>Bounce Back Academy</span>
             </Link>
 
-            <Link href="/" className={styles.brandBackHome} title="Return to Bounce Back Academy Homepage">
-              <ArrowLeft size={13} />
-              <span>Back to home</span>
+            <Link href="/" className={styles.brandBackHome} title="Return to homepage">
+              <ArrowLeft size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span>Home</span>
             </Link>
           </div>
 
-          {/* Center Editorial Focus Block */}
           <div className={styles.editorialBlock}>
-            <div className={styles.editorialTag}>
-              <span className={styles.editorialTagDot} />
-              <span>Learning Platform</span>
-            </div>
             <h2 className={styles.editorialHeadline}>{effectiveHeadline}</h2>
-            <div className={styles.editorialRule} />
             <p className={styles.editorialSub}>{effectiveSubheadline}</p>
           </div>
 
-          {/* Minimal Brand Footer */}
-          <div className={styles.brandFooter}>
-            <span>Bounce Back Academy</span>
-            <span className={styles.bullet}>·</span>
-            <span>Knowledge &amp; Skills</span>
-            <span className={styles.bullet}>·</span>
-            <span>© {currentYear}</span>
+          <div className={styles.brandBottomGroup}>
+            <Link href="/library" className={styles.brandActionPill}>
+              <BookOpen size={16} strokeWidth={1.75} aria-hidden="true" />
+              <span>Explore free study library</span>
+              <ArrowRight size={15} strokeWidth={1.75} aria-hidden="true" />
+            </Link>
+
+            <div className={styles.brandFooter}>
+              <span>Classes 8 to 12, NBSE, CUET, JEE and NEET</span>
+              <span>© {currentYear}</span>
+            </div>
           </div>
         </div>
       </aside>
 
-      {/* =========================================================
-          RIGHT PANEL: AUTHENTICATION CANVAS (60% VIEWPORT)
-          Deliberate Tonal Separation, Dedicated Form Surface
-          ========================================================= */}
+      {/* Right 60% Form Canvas (Full-height sleek split pane matching auth-section-1) */}
       <main className={styles.formPanel}>
-        {/* Desktop Top Utility Bar */}
         <header className={styles.desktopTopNav}>
           <nav className={styles.desktopBreadcrumb} aria-label="Breadcrumb">
-            <Link href="/" style={{ textDecoration: 'none', color: 'inherit' }}>
+            <Link href="/" className={styles.breadcrumbHomeLink}>
               Bounce Back Academy
             </Link>
             <span className={styles.slash} aria-hidden="true">/</span>
@@ -117,16 +140,15 @@ export default function AuthLayout({
           <ThemeToggle variant="monochrome" />
         </header>
 
-        {/* Compact Mobile Brand Header (< 960px) */}
         <header className={styles.mobileHeader}>
           <Link href="/" className={styles.mobileLogoRow} title="Bounce Back Academy">
-            <div className={styles.logoBadge}>
+            <div className={styles.mobileLogoBadge}>
               <Image
-                src="/logo.png"
-                alt="Bounce Back Academy"
-                width={24}
-                height={24}
-                className={styles.logoImg}
+                src="/branding/bba-official-logo-transparent.png"
+                alt=""
+                width={22}
+                height={22}
+                className={styles.mobileLogoImg}
                 priority
               />
             </div>
@@ -135,66 +157,41 @@ export default function AuthLayout({
 
           <div className={styles.mobileActions}>
             <ThemeToggle variant="monochrome" />
-            <Link href="/" className={styles.mobileBackLink} title="Back to home" aria-label="Back to home">
-              <ArrowLeft size={14} />
+            <Link href="/" className={styles.mobileBackLink} title="Return to homepage" aria-label="Back to home">
+              <ArrowLeft size={14} strokeWidth={1.75} aria-hidden="true" />
               <span>Home</span>
             </Link>
           </div>
         </header>
 
-        {/* Form Canvas Area with Tonal Separation */}
         <div className={styles.formCanvas}>
-          <div className={`${styles.formSurface} ${isWide ? styles.formSurfaceWide : ''}`}>
-            {/* Form Top Brand Header Anchor */}
-            <div className={styles.cardBrandHeader}>
-              <Link href="/" className={styles.cardLogoRow} title="Bounce Back Academy">
-                <div className={styles.cardLogoBadge}>
-                  <Image
-                    src="/logo.png"
-                    alt="Bounce Back Academy"
-                    width={22}
-                    height={22}
-                    className={styles.cardLogoImg}
-                    priority
-                  />
-                </div>
-                <div className={styles.cardBrandMeta}>
-                  <span className={styles.cardBrandName}>Bounce Back Academy</span>
-                  <span className={styles.cardBrandPlatform}>Academic Platform</span>
-                </div>
-              </Link>
-
-              {contextualBadge && (
-                <div className={styles.contextualBadge}>
-                  <span className={styles.contextualDot} />
-                  <span>{contextualBadge}</span>
-                </div>
-              )}
-            </div>
-
-            {/* Form Title & Contextual Hierarchy */}
+          <motion.div
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            className={`${styles.formSurface} ${isWide ? styles.formSurfaceWide : ''}`}
+          >
             <div className={styles.formHeader}>
+              {formattedContext && (
+                <p className={styles.contextualLabel}>{formattedContext}</p>
+              )}
               <h1 className={styles.formTitle}>{effectiveFormTitle}</h1>
               {effectiveFormSubtitle && (
                 <p className={styles.formSubtitle}>{effectiveFormSubtitle}</p>
               )}
             </div>
 
-            {/* Direct Form Slot */}
             {children}
-          </div>
+          </motion.div>
 
-          {/* Restrained Legal Footer */}
           <footer className={styles.canvasFooter}>
             <div className={styles.footerLinks}>
-              <Link href="/terms" className={styles.footerLink}>Terms of Service</Link>
-              <span className={styles.footerDot}>·</span>
-              <Link href="/privacy" className={styles.footerLink}>Privacy Policy</Link>
-              <span className={styles.footerDot}>·</span>
-              <Link href="/contact" className={styles.footerLink}>Contact Support</Link>
+              <Link href="/terms" className={styles.footerLink}>Terms of service</Link>
+              <Link href="/privacy" className={styles.footerLink}>Privacy policy</Link>
+              <Link href="/contact" className={styles.footerLink}>Contact support</Link>
             </div>
             <p className={styles.footerCopy}>
-              © {currentYear} Bounce Back Academy. All rights reserved.
+              © {currentYear} Bounce Back Academy
             </p>
           </footer>
         </div>

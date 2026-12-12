@@ -9,13 +9,10 @@ import {
   Calendar,
   GraduationCap,
   ArrowRight,
-  ArrowLeft,
   Search,
   X,
   CheckCircle2,
-  Layers,
-  FileText,
-  ExternalLink,
+  Pin,
 } from 'lucide-react';
 import styles from './page.module.css';
 
@@ -34,32 +31,47 @@ interface AnnouncementsClientProps {
   initialAnnouncements: AnnouncementItem[];
 }
 
+type FilterTab = 'all' | 'alerts' | 'classes' | 'updates';
+
+const TAB_LABELS: Record<FilterTab, string> = {
+  all: 'All notices',
+  alerts: 'Official alerts',
+  classes: 'Class updates',
+  updates: 'General updates',
+};
+
 function stripEmojis(str?: string | null): string {
   if (!str) return '';
   return str
-    .replace(/[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{1F1E0}-\u{1F1FF}\u{2300}-\u{23FF}\u{2B50}\u{200D}\u{FE0F}]/gu, '')
+    .replace(
+      /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{1F1E0}-\u{1F1FF}\u{2300}-\u{23FF}\u{2B50}\u{200D}\u{FE0F}]/gu,
+      ''
+    )
     .trim();
 }
 
 function parseAnnouncement(message?: string | null) {
   if (!message) return { title: 'Official Announcement', body: '' };
-  const clean = stripEmojis(message);
+  const clean = stripEmojis(message) || message.trim();
 
-  const lines = clean.split('\n').map((l) => l.trim()).filter(Boolean);
+  const lines = clean
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
   if (lines.length > 1) {
-    return { title: lines[0], body: lines.slice(1).join(' ') };
+    return { title: lines[0], body: lines.slice(1).join('\n') };
   }
 
   if (clean.includes(':')) {
     const parts = clean.split(':');
-    if (parts[0].length < 40) {
+    if (parts[0].trim().length > 0 && parts[0].length < 48) {
       return { title: parts[0].trim(), body: parts.slice(1).join(':').trim() };
     }
   }
 
-  if (clean.length > 45 && clean.includes('.')) {
+  if (clean.length > 48 && clean.includes('.')) {
     const firstDot = clean.indexOf('.');
-    if (firstDot > 10 && firstDot < 45) {
+    if (firstDot > 10 && firstDot < 48) {
       return {
         title: clean.slice(0, firstDot).trim(),
         body: clean.slice(firstDot + 1).trim(),
@@ -83,10 +95,13 @@ function formatDate(d: string | Date): string {
   }
 }
 
-export default function AnnouncementsClient({ initialAnnouncements }: AnnouncementsClientProps) {
+export default function AnnouncementsClient({
+  initialAnnouncements,
+}: AnnouncementsClientProps) {
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeTab, setActiveTab] = useState<'all' | 'alerts' | 'classes' | 'updates'>('all');
-  const [selectedAnnouncement, setSelectedAnnouncement] = useState<AnnouncementItem | null>(null);
+  const [activeTab, setActiveTab] = useState<FilterTab>('all');
+  const [selectedAnnouncement, setSelectedAnnouncement] =
+    useState<AnnouncementItem | null>(null);
 
   useEffect(() => {
     try {
@@ -95,9 +110,30 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
     } catch {}
   }, []);
 
+  useEffect(() => {
+    if (!selectedAnnouncement) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSelectedAnnouncement(null);
+      }
+    };
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [selectedAnnouncement]);
+
   const totalCount = initialAnnouncements.length;
   const alertsCount = useMemo(
-    () => initialAnnouncements.filter((a) => a.type === 'BANNER' || a.priority > 0).length,
+    () =>
+      initialAnnouncements.filter((a) => a.type === 'BANNER' || a.priority > 0)
+        .length,
     [initialAnnouncements]
   );
   const classCount = useMemo(
@@ -105,18 +141,26 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
     [initialAnnouncements]
   );
   const updatesCount = useMemo(
-    () => initialAnnouncements.filter((a) => a.type === 'SECTION' && !a.className).length,
+    () =>
+      initialAnnouncements.filter(
+        (a) => a.type !== 'BANNER' && a.priority <= 0 && !a.className
+      ).length,
     [initialAnnouncements]
   );
 
   const filteredAnnouncements = useMemo(() => {
     return initialAnnouncements.filter((item) => {
-      // Tab filter
-      if (activeTab === 'alerts' && item.type !== 'BANNER' && item.priority <= 0) return false;
+      if (activeTab === 'alerts' && item.type !== 'BANNER' && item.priority <= 0) {
+        return false;
+      }
       if (activeTab === 'classes' && !item.className) return false;
-      if (activeTab === 'updates' && (item.type === 'BANNER' || item.className)) return false;
+      if (
+        activeTab === 'updates' &&
+        (item.type === 'BANNER' || item.priority > 0 || Boolean(item.className))
+      ) {
+        return false;
+      }
 
-      // Query filter
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         const msg = (item.message || '').toLowerCase();
@@ -129,325 +173,309 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
     });
   }, [initialAnnouncements, activeTab, searchQuery]);
 
+  const hasActiveFilter = activeTab !== 'all' || searchQuery.trim().length > 0;
+  const selectedParsed = selectedAnnouncement
+    ? parseAnnouncement(selectedAnnouncement.message)
+    : null;
+  const isSelectedAlert = selectedAnnouncement
+    ? selectedAnnouncement.type === 'BANNER' || selectedAnnouncement.priority > 0
+    : false;
+
   return (
     <div className={styles.container}>
-      {/* ── Page Header: Match Dashboard / Courses Standard ── */}
-      <div className={styles.header}>
-        <div className={styles.eyebrow}>
-          <span className={styles.eyebrowDot} />
-          <span>Official Notice Board</span>
-        </div>
-
-        <div className={styles.headerRow}>
-          <div>
+      <header className={styles.header}>
+        <div className={styles.headerMain}>
+          <div className={styles.headerText}>
+            <div className={styles.headerTopMeta}>
+              <span className={styles.boardTag}>Official Notice Board</span>
+              <span className={styles.metaSep} aria-hidden="true">
+                ·
+              </span>
+              <span className={styles.noticeTotalMeta}>
+                {totalCount} {totalCount === 1 ? 'active notice' : 'active notices'}
+              </span>
+            </div>
             <h1 className={styles.title}>Announcements &amp; Notices</h1>
             <p className={styles.subtitle}>
-              Official academic notices, syllabus circulars, exam schedule releases, and platform updates for students.
+              Academic circulars, exam routines, class updates, and platform notices.
             </p>
           </div>
 
           <div className={styles.headerActions}>
-            <Link href="/" className={styles.btnActionSecondary}>
-              <ArrowLeft size={14} />
-              <span>Back to Home</span>
-            </Link>
-            <Link href="/dashboard" className={styles.btnActionPrimary}>
-              <GraduationCap size={14} />
+            <Link href="/dashboard" className={styles.dashboardLink}>
+              <GraduationCap size={15} />
               <span>Student Dashboard</span>
             </Link>
           </div>
         </div>
-      </div>
+      </header>
 
-      {/* ── 4-Column Stat Summary Cards (Exact Dashboard / Courses Pattern) ── */}
-      <div className={styles.statsRow}>
-        <button
-          type="button"
-          onClick={() => setActiveTab('all')}
-          className={`${styles.statCard} ${activeTab === 'all' ? styles.statCardActive : ''}`}
-        >
-          <div className={styles.statTop}>
-            <div className={styles.statIcon}>
-              <Bell size={18} />
-            </div>
-            <span className={styles.statBadge}>Archive</span>
-          </div>
-          <div className={styles.statValue}>{totalCount}</div>
-          <div className={styles.statLabel}>Total Published Notices</div>
-          <div className={styles.statAction}>
-            <span>View All</span>
-            <ArrowRight size={12} />
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('alerts')}
-          className={`${styles.statCard} ${activeTab === 'alerts' ? styles.statCardActive : ''}`}
-        >
-          <div className={styles.statTop}>
-            <div className={styles.statIcon}>
-              <AlertCircle size={18} />
-            </div>
-            <span className={styles.statBadge}>Priority</span>
-          </div>
-          <div className={styles.statValue}>{alertsCount}</div>
-          <div className={styles.statLabel}>Urgent Alerts &amp; Banners</div>
-          <div className={styles.statAction}>
-            <span>View Alerts</span>
-            <ArrowRight size={12} />
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('classes')}
-          className={`${styles.statCard} ${activeTab === 'classes' ? styles.statCardActive : ''}`}
-        >
-          <div className={styles.statTop}>
-            <div className={styles.statIcon}>
-              <GraduationCap size={18} />
-            </div>
-            <span className={styles.statBadge}>Curriculum</span>
-          </div>
-          <div className={styles.statValue}>{classCount > 0 ? `${classCount} Class` : 'All Batches'}</div>
-          <div className={styles.statLabel}>Class-Specific Notices</div>
-          <div className={styles.statAction}>
-            <span>Class Feeds</span>
-            <ArrowRight size={12} />
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('updates')}
-          className={`${styles.statCard} ${activeTab === 'updates' ? styles.statCardActive : ''}`}
-        >
-          <div className={styles.statTop}>
-            <div className={styles.statIcon}>
-              <Sparkles size={18} />
-            </div>
-            <span className={styles.statBadge}>Platform</span>
-          </div>
-          <div className={styles.statValue}>{updatesCount}</div>
-          <div className={styles.statLabel}>Features &amp; Study Notes</div>
-          <div className={styles.statAction}>
-            <span>Explore Updates</span>
-            <ArrowRight size={12} />
-          </div>
-        </button>
-      </div>
-
-      {/* ── Toolbar: Segmented Tabs & Search ── */}
-      <div className={styles.toolbar}>
-        <div className={styles.segmentedControl} role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'all'}
-            onClick={() => setActiveTab('all')}
-            className={`${styles.segmentedBtn} ${activeTab === 'all' ? styles.segmentedBtnActive : ''}`}
-          >
-            <Bell size={13} />
-            <span>All Notices</span>
-            <span className={styles.tabCount}>{totalCount}</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'alerts'}
-            onClick={() => setActiveTab('alerts')}
-            className={`${styles.segmentedBtn} ${activeTab === 'alerts' ? styles.segmentedBtnActive : ''}`}
-          >
-            <AlertCircle size={13} />
-            <span>Official Alerts</span>
-            <span className={styles.tabCount}>{alertsCount}</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'classes'}
-            onClick={() => setActiveTab('classes')}
-            className={`${styles.segmentedBtn} ${activeTab === 'classes' ? styles.segmentedBtnActive : ''}`}
-          >
-            <GraduationCap size={13} />
-            <span>Class Updates</span>
-            <span className={styles.tabCount}>{classCount}</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'updates'}
-            onClick={() => setActiveTab('updates')}
-            className={`${styles.segmentedBtn} ${activeTab === 'updates' ? styles.segmentedBtnActive : ''}`}
-          >
-            <Sparkles size={13} />
-            <span>Features</span>
-            <span className={styles.tabCount}>{updatesCount}</span>
-          </button>
-        </div>
-
-        <div className={styles.searchBox}>
-          <Search size={15} className={styles.searchIcon} />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search announcements, circulars, or keywords..."
-            className={styles.searchInput}
-          />
-          {searchQuery && (
+      <section className={styles.controlsSection} aria-label="Filter announcements">
+        <div className={styles.toolbar}>
+          <div className={styles.segmentedControl} role="tablist" aria-label="Notice categories">
             <button
               type="button"
-              onClick={() => setSearchQuery('')}
-              className={styles.searchClear}
-              aria-label="Clear search"
+              role="tab"
+              aria-selected={activeTab === 'all'}
+              onClick={() => setActiveTab('all')}
+              className={`${styles.segmentedBtn} ${
+                activeTab === 'all' ? styles.segmentedBtnActive : ''
+              }`}
             >
-              <X size={14} />
+              <Bell size={13} />
+              <span>All</span>
+              <span className={styles.tabCount}>{totalCount}</span>
             </button>
-          )}
-        </div>
-      </div>
 
-      {/* ── Results Bar ── */}
-      <div className={styles.resultsBar}>
-        <span className={styles.resultsCount}>
-          Showing {filteredAnnouncements.length} of {totalCount} announcements
-          {activeTab !== 'all' && ` · Filtered by ${activeTab}`}
-          {searchQuery && ` · Matching "${searchQuery}"`}
-        </span>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'alerts'}
+              onClick={() => setActiveTab('alerts')}
+              className={`${styles.segmentedBtn} ${
+                activeTab === 'alerts' ? styles.segmentedBtnActive : ''
+              }`}
+            >
+              <AlertCircle size={13} />
+              <span>Alerts</span>
+              <span className={styles.tabCount}>{alertsCount}</span>
+            </button>
 
-        {(activeTab !== 'all' || searchQuery) && (
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('all');
-              setSearchQuery('');
-            }}
-            className={styles.resetFiltersBtn}
-          >
-            Reset filters
-          </button>
-        )}
-      </div>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'classes'}
+              onClick={() => setActiveTab('classes')}
+              className={`${styles.segmentedBtn} ${
+                activeTab === 'classes' ? styles.segmentedBtnActive : ''
+              }`}
+            >
+              <GraduationCap size={13} />
+              <span>Classes</span>
+              <span className={styles.tabCount}>{classCount}</span>
+            </button>
 
-      {/* ── Announcements Cards Grid ── */}
-      {filteredAnnouncements.length > 0 ? (
-        <div className={styles.cardsGrid}>
-          {filteredAnnouncements.map((item) => {
-            const { title, body } = parseAnnouncement(item.message);
-            const isAlert = item.type === 'BANNER' || item.priority > 0;
-
-            return (
-              <article
-                key={item.id}
-                className={styles.announcementCard}
-                onClick={() => setSelectedAnnouncement(item)}
-              >
-                {item.imageUrl && (
-                  <div className={styles.imageWrapper}>
-                    <img
-                      src={item.imageUrl}
-                      alt={title}
-                      className={styles.cardImage}
-                      loading="lazy"
-                    />
-                  </div>
-                )}
-
-                <div className={styles.cardBody}>
-                  <div className={styles.statTop}>
-                    <div className={styles.statIcon}>
-                      {isAlert ? <AlertCircle size={18} /> : <Bell size={18} />}
-                    </div>
-                    <div className={styles.badgeGroup}>
-                      <span className={styles.statBadge}>
-                        {isAlert ? 'Alert' : 'Update'}
-                      </span>
-                      {item.className && (
-                        <span className={styles.classBadge}>
-                          <GraduationCap size={11} />
-                          <span>{item.className}</span>
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className={styles.statValue}>{title}</div>
-
-                  <div className={styles.statLabel}>
-                    {body || 'Official communication released by Bounce Back Academy administration.'}
-                  </div>
-
-                  <div className={styles.cardDivider} />
-
-                  <div className={styles.cardBottomRow}>
-                    <div className={styles.dateMeta}>
-                      <Calendar size={12} />
-                      <span suppressHydrationWarning>{formatDate(item.createdAt)}</span>
-                    </div>
-
-                    <div className={styles.statAction}>
-                      <span>Read Notice</span>
-                      <ArrowRight size={12} />
-                    </div>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      ) : (
-        <div className={styles.emptyState}>
-          <div className={styles.emptyIconBox}>
-            <Bell size={28} />
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'updates'}
+              onClick={() => setActiveTab('updates')}
+              className={`${styles.segmentedBtn} ${
+                activeTab === 'updates' ? styles.segmentedBtnActive : ''
+              }`}
+            >
+              <Sparkles size={13} />
+              <span>Updates</span>
+              <span className={styles.tabCount}>{updatesCount}</span>
+            </button>
           </div>
-          <h3 className={styles.emptyTitle}>No announcements found</h3>
-          <p className={styles.emptySubtitle}>
-            {searchQuery
-              ? `No announcements match "${searchQuery}". Try a different keyword or reset filters.`
-              : 'There are currently no active announcements in this category.'}
-          </p>
-          {(activeTab !== 'all' || searchQuery) && (
+
+          <div className={styles.searchBox}>
+            <Search size={15} className={styles.searchIcon} aria-hidden="true" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search notices, classes, or keywords..."
+              aria-label="Search announcements"
+              className={styles.searchInput}
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className={styles.searchClear}
+                aria-label="Clear search"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className={styles.resultsBar}>
+          <span className={styles.resultsCount}>
+            Showing {filteredAnnouncements.length} of {totalCount}{' '}
+            {totalCount === 1 ? 'notice' : 'notices'}
+            {activeTab !== 'all' && ` · ${TAB_LABELS[activeTab]}`}
+            {searchQuery.trim() && ` · "${searchQuery.trim()}"`}
+          </span>
+
+          {hasActiveFilter && (
             <button
               type="button"
               onClick={() => {
                 setActiveTab('all');
                 setSearchQuery('');
               }}
-              className={styles.emptyActionBtn}
+              className={styles.resetFiltersBtn}
             >
-              Reset Filters
+              Reset filters
+            </button>
+          )}
+        </div>
+      </section>
+
+      {filteredAnnouncements.length > 0 ? (
+        <div
+          className={`${styles.cardsGrid} ${
+            filteredAnnouncements.length === 1 ? styles.cardsGridSingle : ''
+          }`}
+        >
+          {filteredAnnouncements.map((item) => {
+            const { title, body } = parseAnnouncement(item.message);
+            const isAlert = item.type === 'BANNER' || item.priority > 0;
+            const isPinned = item.priority > 0;
+
+            return (
+              <article
+                key={item.id}
+                className={`${styles.announcementCard} ${
+                  isAlert ? styles.announcementCardAlert : ''
+                }`}
+              >
+                <button
+                  type="button"
+                  className={styles.cardButton}
+                  onClick={() => setSelectedAnnouncement(item)}
+                  aria-label={`Read notice: ${title}`}
+                >
+                  {item.imageUrl && (
+                    <div className={styles.imageWrapper}>
+                      <img
+                        src={item.imageUrl}
+                        alt={title}
+                        className={styles.cardImage}
+                        loading="lazy"
+                      />
+                    </div>
+                  )}
+
+                  <div className={styles.cardInner}>
+                    <div className={styles.cardTopRow}>
+                      <div className={styles.cardIconAndBadges}>
+                        <div
+                          className={`${styles.noticeIcon} ${
+                            isAlert ? styles.noticeIconAlert : styles.noticeIconUpdate
+                          }`}
+                        >
+                          {isAlert ? <AlertCircle size={16} /> : <Bell size={16} />}
+                        </div>
+
+                        <div className={styles.badgeGroup}>
+                          <span
+                            className={`${styles.kindBadge} ${
+                              isAlert ? styles.kindBadgeAlert : styles.kindBadgeUpdate
+                            }`}
+                          >
+                            {isAlert ? 'Official Alert' : 'Update'}
+                          </span>
+
+                          {item.className && (
+                            <span className={styles.classBadge}>
+                              <GraduationCap size={11} />
+                              <span>{item.className}</span>
+                            </span>
+                          )}
+
+                          {isPinned && (
+                            <span className={styles.pinnedBadge}>
+                              <Pin size={10} />
+                              <span>Priority</span>
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <time
+                        className={styles.dateMeta}
+                        dateTime={new Date(item.createdAt).toISOString()}
+                        suppressHydrationWarning
+                      >
+                        <Calendar size={12} />
+                        <span>{formatDate(item.createdAt)}</span>
+                      </time>
+                    </div>
+
+                    <h2 className={styles.cardTitle}>{title}</h2>
+
+                    {body && <p className={styles.cardBodyText}>{body}</p>}
+
+                    <div className={styles.cardFooter}>
+                      <span className={styles.cardSourceMeta}>
+                        Bounce Back Academy
+                      </span>
+                      <span className={styles.cardActionHint}>
+                        <span>{body || item.imageUrl ? 'Read full notice' : 'View notice'}</span>
+                        <ArrowRight size={13} className={styles.cardActionArrow} />
+                      </span>
+                    </div>
+                  </div>
+                </button>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <div className={styles.emptyState}>
+          <div className={styles.emptyIcon}>
+            <Bell size={22} />
+          </div>
+          <h2 className={styles.emptyTitle}>
+            {totalCount === 0 ? 'No notices published yet' : 'No matching notices found'}
+          </h2>
+          <p className={styles.emptyText}>
+            {totalCount === 0
+              ? 'Official academic circulars, exam schedules, and platform updates will appear here.'
+              : 'Try adjusting your category tab or search keywords to view other active notices.'}
+          </p>
+          {hasActiveFilter && (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('all');
+                setSearchQuery('');
+              }}
+              className={styles.emptyResetBtn}
+            >
+              Show all notices
             </button>
           )}
         </div>
       )}
 
-      {/* ── Detail Modal for Full Announcement Reading ── */}
-      {selectedAnnouncement && (
+      {selectedAnnouncement && selectedParsed && (
         <div
           className={styles.modalOverlay}
           onClick={() => setSelectedAnnouncement(null)}
           role="dialog"
           aria-modal="true"
+          aria-labelledby="announcement-modal-title"
         >
-          <div className={styles.modalCard} onClick={(e) => e.stopPropagation()}>
+          <div
+            className={styles.modalCard}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className={styles.modalHeader}>
               <div className={styles.modalHeaderLeft}>
-                <div className={styles.statIcon}>
-                  {selectedAnnouncement.type === 'BANNER' || selectedAnnouncement.priority > 0 ? (
-                    <AlertCircle size={18} />
-                  ) : (
-                    <Bell size={18} />
-                  )}
+                <div
+                  className={`${styles.noticeIcon} ${
+                    isSelectedAlert ? styles.noticeIconAlert : styles.noticeIconUpdate
+                  }`}
+                >
+                  {isSelectedAlert ? <AlertCircle size={16} /> : <Bell size={16} />}
                 </div>
+
                 <div>
                   <div className={styles.badgeGroup}>
-                    <span className={styles.statBadge}>
-                      {selectedAnnouncement.type === 'BANNER' ? 'Official Alert' : 'Academic Notice'}
+                    <span
+                      className={`${styles.kindBadge} ${
+                        isSelectedAlert ? styles.kindBadgeAlert : styles.kindBadgeUpdate
+                      }`}
+                    >
+                      {selectedAnnouncement.type === 'BANNER'
+                        ? 'Official Alert'
+                        : 'Academic Notice'}
                     </span>
                     {selectedAnnouncement.className && (
                       <span className={styles.classBadge}>
@@ -456,9 +484,11 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
                       </span>
                     )}
                   </div>
-                  <div className={styles.dateMeta} style={{ marginTop: '0.3rem' }}>
+                  <div className={styles.modalDateMeta}>
                     <Calendar size={12} />
-                    <span suppressHydrationWarning>{formatDate(selectedAnnouncement.createdAt)}</span>
+                    <span suppressHydrationWarning>
+                      {formatDate(selectedAnnouncement.createdAt)}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -467,7 +497,7 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
                 type="button"
                 className={styles.modalCloseBtn}
                 onClick={() => setSelectedAnnouncement(null)}
-                aria-label="Close modal"
+                aria-label="Close notice modal"
               >
                 <X size={16} />
               </button>
@@ -477,27 +507,29 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
               <div className={styles.modalImageWrapper}>
                 <img
                   src={selectedAnnouncement.imageUrl}
-                  alt="Announcement image"
+                  alt={selectedParsed.title}
                   className={styles.modalImage}
                 />
               </div>
             )}
 
             <div className={styles.modalBody}>
-              <h2 className={styles.modalTitle}>
-                {parseAnnouncement(selectedAnnouncement.message).title}
+              <h2 id="announcement-modal-title" className={styles.modalTitle}>
+                {selectedParsed.title}
               </h2>
-              <div className={styles.modalText}>
-                {parseAnnouncement(selectedAnnouncement.message).body ||
-                  selectedAnnouncement.message ||
-                  'No additional details provided.'}
-              </div>
+              {selectedParsed.body ? (
+                <div className={styles.modalText}>{selectedParsed.body}</div>
+              ) : (
+                <div className={styles.modalTextMuted}>
+                  Direct announcement issued by Bounce Back Academy.
+                </div>
+              )}
             </div>
 
             <div className={styles.modalFooter}>
               <div className={styles.modalStatus}>
-                <CheckCircle2 size={13} />
-                <span>Verified Official Notice</span>
+                <CheckCircle2 size={14} />
+                <span>Verified official notice</span>
               </div>
               <button
                 type="button"

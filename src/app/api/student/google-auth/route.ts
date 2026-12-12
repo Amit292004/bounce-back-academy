@@ -7,9 +7,9 @@ import { logger } from '@/lib/logger'
 
 export async function POST(request: Request) {
   try {
-    const { token } = await request.json();
+    const { token, accessToken } = await request.json();
 
-    if (!token) {
+    if (!token && !accessToken) {
       return NextResponse.json({ error: 'Token is required' }, { status: 400 });
     }
 
@@ -19,21 +19,53 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Google configuration missing' }, { status: 500 });
     }
 
-    const client = new OAuth2Client(clientId);
-    const ticket = await client.verifyIdToken({
-      idToken: token,
-      audience: clientId,
-    });
+    let email = '';
+    let name = 'Google User';
+    let rawPicture: string | null = null;
 
-    const payload = ticket.getPayload();
+    if (token) {
+      const client = new OAuth2Client(clientId);
+      const ticket = await client.verifyIdToken({
+        idToken: token,
+        audience: clientId,
+      });
 
-    if (!payload || !payload.email) {
-      return NextResponse.json({ error: 'Invalid Google token' }, { status: 401 });
+      const payload = ticket.getPayload();
+      if (!payload || !payload.email) {
+        return NextResponse.json({ error: 'Invalid Google token' }, { status: 401 });
+      }
+      email = payload.email;
+      name = payload.name || 'Google User';
+      rawPicture = payload.picture || null;
+    } else if (accessToken) {
+      const tokenInfoRes = await fetch(
+        `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}`,
+        { cache: 'no-store' }
+      );
+      if (!tokenInfoRes.ok) {
+        return NextResponse.json({ error: 'Invalid Google access token' }, { status: 401 });
+      }
+      const tokenInfo = await tokenInfoRes.json();
+      if (tokenInfo.aud !== clientId && tokenInfo.azp !== clientId) {
+        return NextResponse.json({ error: 'Google token audience mismatch' }, { status: 401 });
+      }
+
+      const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        cache: 'no-store',
+      });
+      if (!userInfoRes.ok) {
+        return NextResponse.json({ error: 'Failed to fetch Google user profile' }, { status: 401 });
+      }
+      const userInfo = await userInfoRes.json();
+      if (!userInfo.email || userInfo.email_verified === false) {
+        return NextResponse.json({ error: 'Verified Google email is required' }, { status: 401 });
+      }
+      email = userInfo.email;
+      name = userInfo.name || 'Google User';
+      rawPicture = userInfo.picture || null;
     }
 
-    const email = payload.email;
-    const name = payload.name || 'Google User';
-    const rawPicture = payload.picture || null;
     const picture = rawPicture ? rawPicture.replace(/=s\d+(-c)?$/, '=s384-c') : null;
 
     // Check if user exists
@@ -57,7 +89,7 @@ export async function POST(request: Request) {
         },
       });
     } else {
-      const updateData: any = {};
+      const updateData: { emailVerified?: boolean; image?: string } = {};
       if (!user.emailVerified) updateData.emailVerified = true;
       if (!user.image && picture) updateData.image = picture;
 

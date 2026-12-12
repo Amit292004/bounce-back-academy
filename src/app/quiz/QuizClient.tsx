@@ -58,17 +58,8 @@ interface Quiz {
   isFavorited?: boolean;
 }
 
-function getSubjectColor(name: string) {
-  const n = (name || '').toLowerCase();
-  if (n.includes('math'))    return { color: 'var(--primary)', bg: 'color-mix(in srgb, var(--primary) 10%, transparent)' };
-  if (n.includes('science')) return { color: '#10b981', bg: 'rgba(16,185,129,0.1)' };
-  if (n.includes('english')) return { color: '#f59e0b', bg: 'rgba(245,158,11,0.1)' };
-  if (n.includes('social'))  return { color: '#ec4899', bg: 'rgba(236,72,153,0.1)' };
-  if (n.includes('hindi'))   return { color: '#f97316', bg: 'rgba(249,115,22,0.1)' };
-  if (n.includes('physics')) return { color: '#06b6d4', bg: 'rgba(6,182,212,0.1)' };
-  if (n.includes('chem'))    return { color: '#f97316', bg: 'rgba(249,115,22,0.1)' };
-  if (n.includes('bio'))     return { color: '#84cc16', bg: 'rgba(132,204,22,0.1)' };
-  return { color: 'var(--primary)', bg: 'color-mix(in srgb, var(--primary) 10%, transparent)' };
+function getSubjectColor(_name: string) {
+  return { color: 'var(--accent-text)', bg: 'var(--accent-soft)' };
 }
 
 function stripEmojis(str?: string): string {
@@ -555,7 +546,7 @@ function StudentQuizContent() {
     return (
       <div className={styles.loadingContainer}>
         <div className={styles.spinner} />
-        <p>Loading dynamic quiz modules...</p>
+        <p>Loading dynamic quiz modules…</p>
       </div>
     );
   }
@@ -571,13 +562,9 @@ function StudentQuizContent() {
         <div>
           {/* Header */}
           <div className={styles.header}>
-            <div className={styles.eyebrow}>
-              <span className={styles.eyebrowDot} />
-              <span>NBSE Board Quizzes</span>
-            </div>
             <h1 className={styles.title}>Practice Quizzes</h1>
             <p className={styles.subtitle}>
-              Official NBSE past board examination papers and chapter practice tests from 2016 onwards. Free online interactive challenges and instant evaluations.
+              Official NBSE past board examination papers and chapter practice tests from 2016 onwards with instant review.
             </p>
           </div>
 
@@ -642,7 +629,7 @@ function StudentQuizContent() {
             <div className={styles.filterBar}>
               {/* Filter icon */}
               <div className={styles.filterBarIcon}>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
                 </svg>
               </div>
@@ -740,9 +727,9 @@ function StudentQuizContent() {
                 type="button"
                 onClick={() => startMistakesReview(mistakesBank)}
                 className={styles.navBannerLink}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontFamily: 'inherit', whiteSpace: 'nowrap' }}
               >
-                Practice Missed Questions →
+                Practice missed questions
               </button>
             </div>
           )}
@@ -773,8 +760,8 @@ function StudentQuizContent() {
             {mode === 'mistakes' ? (
               mistakesBank.length === 0 ? (
                 <div className={styles.emptyState} style={{ gridColumn: '1 / -1' }}>
-                  <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.85rem', opacity: 0.6 }}>
-                    <FaCheckCircle size={36} style={{ color: '#10b981' }} />
+                  <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.85rem' }}>
+                    <FaCheckCircle size={36} style={{ color: 'var(--success)' }} aria-hidden="true" />
                   </div>
                   <h3 className={styles.emptyStateTitle}>No Mistakes Pending Review</h3>
                   <p className={styles.emptyStateText}>
@@ -1059,7 +1046,7 @@ function StudentQuizContent() {
                 <button
                   onClick={() => { setConfirmExit(false); setQuizState('dashboard'); }}
                   className={styles.exitBtn}
-                  style={{ borderColor: '#ef4444', color: '#ef4444' }}
+                  style={{ borderColor: 'var(--error-border)', color: 'var(--error)' }}
                 >
                   Confirm Exit
                 </button>
@@ -1073,12 +1060,12 @@ function StudentQuizContent() {
                 className={styles.exitBtn}
                 style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}
               >
-                <FaArrowLeft /> Exit
+                <FaArrowLeft aria-hidden="true" /> Exit
               </button>
             )}
-            <div className={styles.timerPill} style={{ borderColor: timeLeft <= 5 ? '#ff4040' : 'var(--surface-border)' }}>
-              <FaHourglassHalf style={{ color: timeLeft <= 5 ? '#ff4040' : 'var(--primary)' }} />
-              <span style={{ color: timeLeft <= 5 ? '#ff4040' : 'var(--foreground)' }}>
+            <div className={styles.timerPill} style={{ borderColor: timeLeft <= 5 ? 'var(--error)' : 'var(--surface-border)' }}>
+              <FaHourglassHalf style={{ color: timeLeft <= 5 ? 'var(--error)' : 'var(--accent-text)' }} aria-hidden="true" />
+              <span style={{ color: timeLeft <= 5 ? 'var(--error)' : 'var(--foreground)', fontVariantNumeric: 'tabular-nums' }}>
                 {timeLeft}s
               </span>
             </div>
@@ -1102,7 +1089,7 @@ function StudentQuizContent() {
           <div className={`glass-panel ${styles.questionCard}`}>
             
             <div style={{ marginBottom: '1rem', display: 'flex' }}>
-              <span style={{ padding: '0.15rem 0.5rem', borderRadius: '4px', background: isMCQ ? 'var(--surface-card)' : 'rgba(245,158,11,0.1)', border: isMCQ ? '1px solid var(--surface-border)' : 'none', color: isMCQ ? 'var(--foreground)' : '#f59e0b', fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase' }}>
+              <span style={{ padding: '0.2rem 0.55rem', borderRadius: 'var(--radius-xs)', background: isMCQ ? 'var(--surface-card)' : 'var(--warning-soft)', border: isMCQ ? '1px solid var(--surface-border)' : '1px solid var(--warning-border)', color: isMCQ ? 'var(--foreground)' : 'var(--warning)', fontSize: '0.74rem', fontWeight: 600 }}>
                 {isMCQ ? 'Selectable MCQ' : 'Text Input Match'}
               </span>
             </div>
@@ -1116,7 +1103,7 @@ function StudentQuizContent() {
 
             {/* 2. Question Image Form */}
             {currentQuestion.imageUrl && (
-              <div style={{ background: 'rgba(0,0,0,0.15)', borderRadius: '12px', padding: '0.75rem', display: 'flex', justifyContent: 'center', marginBottom: '2rem', border: '1px solid var(--surface-border)' }}>
+              <div style={{ background: 'var(--surface-card)', borderRadius: 'var(--radius-md)', padding: '0.75rem', display: 'flex', justifyContent: 'center', marginBottom: '2rem', border: '1px solid var(--surface-border)' }}>
                 <img 
                   src={currentQuestion.imageUrl!} 
                   alt="Question Diagram" 
@@ -1163,8 +1150,8 @@ function StudentQuizContent() {
             ) : (
               /* Text Input form */
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', position: 'relative' }}>
-                <label style={{ fontSize: '0.8rem', fontWeight: 600, opacity: 0.7, textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <FaKeyboard /> Enter Your Answer:
+                <label style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--secondary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <FaKeyboard aria-hidden="true" /> Enter your answer:
                 </label>
                 
                 <div style={{ display: 'flex', gap: '0.75rem', position: 'relative' }}>
@@ -1177,14 +1164,13 @@ function StudentQuizContent() {
                     style={{
                       flex: 1,
                       padding: '1rem 1.25rem',
-                      borderRadius: '12px',
+                      borderRadius: 'var(--radius-md)',
                       border: '1.5px solid var(--surface-border)',
                       background: 'var(--surface-highlight)',
                       color: 'var(--foreground)',
                       fontSize: '1rem',
-                      outline: 'none',
-                      transition: 'all 0.2s ease',
-                      boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.05)'
+                      transition: 'border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out)',
+                      boxShadow: 'var(--shadow-sm)'
                     }}
                     className={
                       isAnswerValidated 
@@ -1203,12 +1189,12 @@ function StudentQuizContent() {
                   {isAnswerValidated && (
                     <div style={{ position: 'absolute', right: '1.25rem', top: '50%', transform: 'translateY(-50%)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                       {isCorrect ? (
-                        <span style={{ color: '#10b981', display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 700, fontSize: '0.9rem' }}>
-                          <FaCheckCircle /> Correct
+                        <span style={{ color: 'var(--success)', display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 600, fontSize: '0.9rem' }}>
+                          <FaCheckCircle aria-hidden="true" /> Correct
                         </span>
                       ) : (
-                        <span style={{ color: '#ef4444', display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 700, fontSize: '0.9rem' }}>
-                          <FaTimesCircle /> Incorrect
+                        <span style={{ color: 'var(--error)', display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 600, fontSize: '0.9rem' }}>
+                          <FaTimesCircle aria-hidden="true" /> Incorrect
                         </span>
                       )}
                     </div>
@@ -1219,9 +1205,9 @@ function StudentQuizContent() {
 
             {/* 4. Wrong Answer Recap for Text Inputs */}
             {isAnswerValidated && !isCorrect && !isMCQ && (
-              <div style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', padding: '1rem 1.25rem', borderRadius: '10px', marginTop: '1.25rem', color: '#ef4444', fontWeight: 600 }}>
+              <div style={{ background: 'var(--error-soft)', border: '1px solid var(--error-border)', padding: '1rem 1.25rem', borderRadius: 'var(--radius-md)', marginTop: '1.25rem', color: 'var(--error)', fontWeight: 600 }}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <FaTimesCircle /> Correct Answer was:
+                  <FaTimesCircle aria-hidden="true" /> Correct answer:
                 </span>{' '}
                 <span style={{ textDecoration: 'underline', color: 'var(--foreground)', marginLeft: '0.25rem' }}>{currentQuestion.answer}</span>
               </div>
@@ -1269,15 +1255,15 @@ function StudentQuizContent() {
           <div className={styles.summaryStatsGrid}>
             <div className={styles.summaryStatItem}>
               <span className={styles.sumLabel}>Correct</span>
-              <span className={styles.sumValue} style={{ color: '#10b981' }}>{score}</span>
+              <span className={styles.sumValue} style={{ color: 'var(--success)', fontVariantNumeric: 'tabular-nums' }}>{score}</span>
             </div>
             <div className={styles.summaryStatItem}>
               <span className={styles.sumLabel}>Wrong</span>
-              <span className={styles.sumValue} style={{ color: '#ef4444' }}>{wrongAnswersCount}</span>
+              <span className={styles.sumValue} style={{ color: 'var(--error)', fontVariantNumeric: 'tabular-nums' }}>{wrongAnswersCount}</span>
             </div>
             <div className={styles.summaryStatItem}>
               <span className={styles.sumLabel}>Accuracy</span>
-              <span className={styles.sumValue} style={{ color: 'var(--primary)' }}>
+              <span className={styles.sumValue} style={{ color: 'var(--accent-text)', fontVariantNumeric: 'tabular-nums' }}>
                 {Math.round((score / selectedQuiz.questions.length) * 100)}%
               </span>
             </div>
@@ -1332,7 +1318,7 @@ export default function StudentQuizPage() {
       fallback={
         <div className={styles.loadingContainer}>
           <div className={styles.spinner} />
-          <p>Loading dynamic quiz modules...</p>
+          <p>Loading dynamic quiz modules…</p>
         </div>
       }
     >

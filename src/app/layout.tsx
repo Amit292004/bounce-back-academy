@@ -1,17 +1,16 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
-import { Inter } from "next/font/google";
 import MainLayoutWrapper from "@/components/layout/MainLayoutWrapper";
+import { ThemeProvider } from "@/components/ThemeProvider";
+import PWARegistration from "@/components/PWARegistration";
+import { CartProvider } from "@/context/CartContext";
+import CartDrawer from "@/components/cart/CartDrawer";
+import CartToast from "@/components/cart/CartToast";
 import "./globals.css";
 
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-});
-
 export async function generateMetadata(): Promise<Metadata> {
-  const defaultTitle = "Bounce Back Academy – Free NBSE Study Material for Classes 8–12";
-  const defaultDesc = "Free NBSE study material for Classes 8 to 12, CUET, JEE & NEET. Download question papers, notes, and watch video lectures.";
+  const defaultTitle = "Bounce Back Academy | Free NBSE Study Material for Classes 8 to 12";
+  const defaultDesc = "Free NBSE study material for Classes 8 to 12, CUET, JEE & NEET. Read chapter notes, past question papers, and video lectures.";
 
   return {
     title: {
@@ -19,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
       template: "%s | Bounce Back Academy",
     },
     description: defaultDesc,
-    applicationName: 'Bounce Back Academy',
+    applicationName: "Bounce Back Academy",
     metadataBase: new URL("https://bouncebackacademy.vercel.app"),
     openGraph: {
       title: "Bounce Back Academy",
@@ -51,20 +50,13 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+    { media: "(prefers-color-scheme: light)", color: "#f7f5f0" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b0d12" },
   ],
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
 };
-
-import { ThemeProvider } from "@/components/ThemeProvider";
-import PWARegistration from "@/components/PWARegistration";
-import { CartProvider } from "@/context/CartContext";
-import CartDrawer from "@/components/cart/CartDrawer";
-import CartToast from "@/components/cart/CartToast";
-
 
 export default function RootLayout({
   children,
@@ -139,25 +131,36 @@ export default function RootLayout({
         "https://t.me/amit292004"
       ]
     }
-  ]);
+  ]).replace(/</g, '\\u003c');
 
   return (
-    <html lang="en" className={`${inter.variable} dark`} data-scroll-behavior="smooth" suppressHydrationWarning>
-      <head />
+    <html
+      lang="en"
+      className="dark"
+      data-theme="dark"
+      suppressHydrationWarning
+    >
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+        <link
+          href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+          rel="stylesheet"
+        />
+      </head>
       <body>
-        {/* Theme init: runs before hydration to avoid flash of wrong colour scheme */}
+        {/* Theme init: Obsidian Dark default, switches immediately if Light was saved */}
         <Script
           id="theme-init"
           strategy="beforeInteractive"
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('bba-theme');if(t==='light'){document.documentElement.classList.remove('dark');document.documentElement.classList.add('light')}else{document.documentElement.classList.add('dark');document.documentElement.classList.remove('light')}}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem('bba-theme');var root=document.documentElement;if(t==='light'){root.classList.remove('dark');root.classList.add('light');root.setAttribute('data-theme','light')}else{root.classList.add('dark');root.classList.remove('light');root.setAttribute('data-theme','dark')}}catch(e){}})();`,
           }}
         />
-        {/* JSON-LD structured data */}
-        <Script
+        <script
           id="json-ld"
           type="application/ld+json"
-          strategy="beforeInteractive"
           dangerouslySetInnerHTML={{ __html: jsonLd }}
         />
         <ThemeProvider>

@@ -1,9 +1,10 @@
 /* ── Main FAQ Section & Container ── */
 .section {
-  padding: 3.25rem 1.5rem 2.5rem;
-  max-width: 1200px;
+  padding: 3.25rem var(--container-gutter) 2.5rem;
+  max-width: var(--container-max);
   width: 100%;
   margin: 0 auto;
+  box-sizing: border-box;
   content-visibility: auto;
   contain-intrinsic-size: auto 560px;
 }
@@ -23,12 +24,12 @@
   align-items: center;
   gap: 0.4rem;
   padding: 0.25rem 0.65rem;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   background: var(--surface);
   border: 1px solid var(--surface-border);
   font-size: 0.78rem;
   font-weight: 500;
-  color: var(--foreground);
+  color: var(--secondary);
   margin-bottom: 0.9rem;
 }
 
@@ -39,15 +40,16 @@
 }
 
 :global(.light) .eyebrow {
-  background: var(--surface);
+  background: var(--surface-hover);
   border-color: var(--surface-border);
-  color: var(--foreground);
+  color: var(--secondary);
 }
 
 .title {
+  font-family: var(--font-display);
   font-size: clamp(1.75rem, 3.5vw, 2.35rem);
   font-weight: 700;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.025em;
   color: var(--foreground);
   margin-bottom: 0.65rem;
   line-height: 1.15;
@@ -104,9 +106,9 @@
 }
 
 .searchInput:focus {
-  border-color: color-mix(in srgb, var(--foreground) 35%, transparent);
+  border-color: var(--accent);
   background: var(--surface-card);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--foreground) 8%, transparent);
+  box-shadow: 0 0 0 3px var(--focus-halo);
 }
 
 .clearSearchBtn {
@@ -192,8 +194,8 @@
 }
 
 .categoryPillActive:hover {
-  background: var(--primary-hover, #d4d4d4);
-  border-color: var(--primary-hover, #d4d4d4);
+  background: var(--pill-active-hover);
+  border-color: var(--pill-active-hover);
   color: var(--background);
 }
 
@@ -210,9 +212,10 @@
   height: 1.15rem;
   padding: 0 0.3rem;
   border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.08);
-  font-size: 0.68rem;
+  background: var(--pill-count-bg);
+  font-size: 0.7rem;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 
@@ -295,7 +298,7 @@
 .categoryCardHeader {
   padding: 0.65rem 1rem;
   min-height: 42px;
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--surface-tint);
   border-bottom: 1px solid var(--surface-border);
   display: flex;
   align-items: center;
@@ -319,9 +322,10 @@
 }
 
 .categoryTitle {
-  font-size: 0.925rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
   color: var(--foreground);
   margin: 0;
 }
@@ -354,12 +358,12 @@
 }
 
 .questionRowOpen {
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--surface-tint);
 }
 
 .questionButton {
   width: 100%;
-  padding: 10px 14px;
+  padding: var(--space-sm) var(--space-md);
   min-height: 44px;
   flex: 1;
   background: transparent;
@@ -372,15 +376,15 @@
   font-family: inherit;
   cursor: pointer;
   color: var(--foreground);
-  transition: background-color 0.15s ease;
+  transition: background-color var(--dur-micro) var(--ease-out);
 }
 
 .questionButton:hover {
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--surface-hover);
 }
 
 .questionButton:focus-visible {
-  outline: 2px solid var(--foreground);
+  outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
   border-radius: 4px;
 }
@@ -428,7 +432,7 @@
 }
 
 .answerText {
-  padding: 0 14px 12px 14px;
+  padding: 0 var(--space-md) var(--space-sm) var(--space-md);
   font-size: 0.85rem;
   line-height: 1.58;
   color: var(--secondary);
@@ -490,15 +494,12 @@
 }
 
 .emptyIconCircle {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--surface-highlight);
-  border: 1px solid var(--surface-border);
+  width: 32px;
+  height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin: 0 auto 0.75rem;
+  margin: 0 auto 0.65rem;
 }
 
 .emptyIcon {
@@ -543,8 +544,9 @@
   font-family: inherit;
   font-size: 0.825rem;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
-  transition: opacity 0.15s ease, transform 0.15s ease;
+  transition: opacity var(--dur-micro) var(--ease-spring), transform var(--dur-micro) var(--ease-spring);
 }
 
 .primaryActionButton:hover {
@@ -688,7 +690,7 @@
 /* ── Responsive Rules ── */
 @media (max-width: 860px) {
   .section {
-    padding: 2rem 1rem 1.5rem;
+    padding: 2rem var(--container-gutter) 1.5rem;
   }
 
   .sectionHead {
@@ -723,7 +725,7 @@
   }
 
   .questionButton {
-    padding: 9px 12px;
+    padding: var(--space-xs) var(--space-sm);
     min-height: 40px;
   }
 
@@ -732,7 +734,7 @@
   }
 
   .answerText {
-    padding: 0 12px 10px 12px;
+    padding: 0 var(--space-sm) var(--space-xs) var(--space-sm);
     font-size: 0.8rem;
   }
 

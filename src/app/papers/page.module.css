@@ -1,9 +1,10 @@
+/* Hallmark · mode: redesign · genre: editorial · surface: paper · v2.0.0 */
 /* ── Main Container: Aligned with 1200px Homepage Standard ── */
 .container {
-  max-width: 1200px;
+  max-width: var(--container-max);
   margin: 0 auto;
   width: 100%;
-  padding: 2.5rem 1.5rem 5rem;
+  padding: 2.5rem var(--container-gutter) 5rem;
   box-sizing: border-box;
 }
 
@@ -12,45 +13,18 @@
   margin-bottom: 1.75rem;
 }
 
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.25rem 0.65rem;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--surface-border);
-  font-size: 0.78rem;
-  font-weight: 500;
-  color: var(--secondary);
-  margin-bottom: 0.9rem;
-}
-
-:global(.light) .eyebrow {
-  background: rgba(0, 0, 0, 0.04);
-  border-color: rgba(0, 0, 0, 0.12);
-  color: var(--foreground);
-}
-
-.eyebrowDot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--brand-orange);
-  display: inline-block;
-}
-
 .title {
-  font-size: clamp(1.85rem, 3.8vw, 2.65rem);
+  font-family: var(--font-display);
+  font-size: clamp(1.85rem, 3.8vw, 2.5rem);
   font-weight: 700;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.025em;
   color: var(--foreground);
   margin: 0 0 0.4rem;
   line-height: 1.15;
 }
 
 .subtitle {
-  font-size: 0.92rem;
+  font-size: 0.94rem;
   line-height: 1.55;
   color: var(--secondary);
   max-width: 600px;
@@ -71,8 +45,8 @@
   background: var(--surface);
   border: 1px solid var(--surface-border);
   border-radius: 9px;
-  padding: 3px;
-  gap: 3px;
+  padding: var(--space-2xs);
+  gap: var(--space-2xs);
   height: 38px;
   box-sizing: border-box;
   overflow-x: auto;
@@ -161,39 +135,20 @@
   padding: 0 2rem 0 2.3rem;
   background: var(--surface);
   border: 1px solid var(--surface-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: var(--foreground);
   font-size: 0.85rem;
   font-family: inherit;
-  outline: none;
   box-sizing: border-box;
-  transition: border-color 0.15s ease;
-}
-
-:global(.light) .searchInput {
-  background: var(--surface);
-  border-color: var(--surface-border);
-  color: var(--foreground);
-  box-shadow: none;
+  transition: border-color var(--dur-micro) var(--ease-out);
 }
 
 .searchInput:focus {
-  border-color: color-mix(in srgb, var(--foreground) 30%, transparent);
-}
-
-:global(.light) .searchInput:focus {
-  border-color: rgba(0, 0, 0, 0.3);
-  box-shadow: none;
+  border-color: var(--accent);
 }
 
 .searchInput::placeholder {
-  color: var(--secondary);
-  opacity: 0.85;
-}
-
-:global(.light) .searchInput::placeholder {
-  color: var(--secondary);
-  opacity: 0.85;
+  color: var(--muted);
 }
 
 .searchClear {
@@ -225,59 +180,9 @@
   align-items: stretch;
   background: var(--surface);
   border: 1px solid var(--surface-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   overflow: hidden;
-  box-shadow: none;
   width: 100%;
-}
-
-:global(.light) .filterBar {
-  background: var(--surface);
-  border-color: var(--surface-border);
-  box-shadow: none;
-}
-
-:global(.light) .filterBarLabel {
-  color: var(--secondary);
-}
-
-:global(.light) .filterBarSelect {
-  color: #09090b;
-}
-
-:global(.light) .card {
-  background: var(--surface);
-  border-color: var(--surface-border);
-  box-shadow: none;
-}
-
-:global(.light) .card:hover {
-  background: var(--surface-card);
-  border-color: rgba(0, 0, 0, 0.2);
-  box-shadow: none;
-}
-
-:global(.light) .cardTitle {
-  color: #09090b;
-}
-
-:global(.light) .cardMeta {
-  color: var(--secondary);
-}
-
-:global(.light) .btnView {
-  background: var(--background);
-  border-color: var(--surface-border);
-  color: var(--foreground);
-}
-
-:global(.light) .btnView:hover {
-  background: var(--surface-highlight);
-}
-
-:global(.light) .btnDownload {
-  background: #09090b;
-  color: #ffffff;
 }
 
 .filterBarIcon {
@@ -286,7 +191,6 @@
   padding: 0 0.85rem;
   border-right: 1px solid var(--surface-border);
   color: var(--secondary);
-  opacity: 0.9;
   flex-shrink: 0;
 }
 
@@ -305,11 +209,9 @@
 }
 
 .filterBarLabel {
-  font-size: 0.62rem;
+  font-size: 0.7rem;
   font-weight: 500;
   color: var(--secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   margin-bottom: 1px;
   pointer-events: none;
 }
@@ -321,7 +223,6 @@
   font-size: 0.84rem;
   font-weight: 600;
   cursor: pointer;
-  outline: none;
   padding: 0;
   margin: 0;
   width: 100%;
@@ -343,18 +244,14 @@
   border-top: none;
   border-bottom: none;
   border-right: none;
-  color: #ef4444;
+  color: var(--error);
   cursor: pointer;
   font-size: 0.76rem;
   font-weight: 600;
   flex-shrink: 0;
-  transition: opacity 0.15s ease;
+  transition: opacity var(--dur-micro) var(--ease-out);
   font-family: inherit;
   white-space: nowrap;
-}
-
-:global(.light) .clearSegment {
-  color: #b91c1c;
 }
 
 .clearSegment:hover {
@@ -413,7 +310,7 @@
 
 .card:hover {
   background: var(--surface-card);
-  border-color: color-mix(in srgb, var(--foreground) 20%, transparent);
+  border-color: var(--surface-border-strong);
 }
 
 .cardTop {
@@ -427,14 +324,14 @@
 .cardIconBox {
   width: 38px;
   height: 38px;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--surface-border);
   background: var(--background);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: border-color 0.15s ease;
+  transition: border-color var(--dur-micro) var(--ease-out);
 }
 
 .cardBadges {
@@ -446,19 +343,14 @@
 }
 
 .cardBadge {
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   font-weight: 500;
-  padding: 0.18rem 0.48rem;
-  border-radius: 5px;
-  background: rgba(255, 255, 255, 0.05);
+  padding: 0.18rem 0.5rem;
+  border-radius: var(--radius-xs);
+  background: var(--surface-tint);
   border: 1px solid var(--surface-border);
-  color: var(--foreground);
+  color: var(--secondary);
   line-height: 1.2;
-}
-
-:global(.light) .cardBadge {
-  background: rgba(0, 0, 0, 0.05);
-  border-color: rgba(0, 0, 0, 0.1);
 }
 
 .cardYearBadge {
@@ -541,7 +433,7 @@
 
 .btnView:hover {
   background: var(--surface-highlight);
-  border-color: color-mix(in srgb, var(--foreground) 25%, transparent);
+  border-color: var(--surface-border-strong);
 }
 
 .btnDownload {
@@ -554,18 +446,18 @@
   padding: 0 0.75rem;
   font-size: 0.8rem;
   font-weight: 600;
-  border-radius: 8px;
-  background: var(--foreground);
-  color: var(--background);
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--accent-ink);
   text-decoration: none;
   border: none;
   cursor: pointer;
-  transition: opacity 0.15s ease;
+  transition: background-color var(--dur-micro) var(--ease-out);
   font-family: inherit;
 }
 
 .btnDownload:hover {
-  opacity: 0.9;
+  background: var(--accent-hover);
 }
 
 /* ── Empty State ── */
@@ -573,8 +465,8 @@
   padding: 4rem 1.5rem;
   text-align: center;
   background: var(--surface);
-  border: 1px dashed var(--surface-border);
-  border-radius: 14px;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
 }
 
 .emptyStateTitle {
@@ -595,7 +487,7 @@
 /* ── Mobile Layout Optimization (≤ 640px) ── */
 @media (max-width: 640px) {
   .container {
-    padding: 1.25rem 1rem calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    padding: 1.25rem var(--container-gutter) calc(5.5rem + env(safe-area-inset-bottom, 0px));
   }
 
   .header {
@@ -676,9 +568,9 @@
   }
 
   .filterBarLabel {
-    font-size: 0.58rem;
-    letter-spacing: 0.04em;
-    margin-bottom: 1px;
+    font-size: 0.68rem;
+    letter-spacing: 0;
+    margin-bottom: var(--space-2xs);
   }
 
   .filterBarSelect {
@@ -718,4 +610,13 @@
   .filterBarSegment {
     padding: 0.45rem 0.65rem;
   }
+}
+
+.segmentedBtn:active {
+  transform: scale(0.98);
+}
+
+.segmentedBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }

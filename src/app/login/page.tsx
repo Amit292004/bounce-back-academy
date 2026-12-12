@@ -3,9 +3,10 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { GoogleOAuthProvider, GoogleLogin, CredentialResponse } from '@react-oauth/google';
-import { Eye, EyeOff } from 'lucide-react';
+import { GoogleOAuthProvider } from '@react-oauth/google';
+import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import AuthLayout from '@/components/auth/AuthLayout';
+import GoogleAuthButton from '@/components/auth/GoogleAuthButton';
 import { getSafeRedirectPath } from '@/lib/urlSecurity';
 import { fetchStudentMe, invalidateStudentCache } from '@/lib/clientCache';
 import styles from '@/components/auth/Auth.module.css';
@@ -37,14 +38,14 @@ export default function LoginPage() {
       .catch(() => setChecking(false));
   }, [router]);
 
-  const handleGoogleSuccess = async (credentialResponse: CredentialResponse) => {
+  const handleGoogleSuccess = async (accessToken: string) => {
     setLoading(true);
     setError('');
     try {
       const res = await fetch('/api/student/google-auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: credentialResponse.credential }),
+        body: JSON.stringify({ accessToken }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -109,7 +110,7 @@ export default function LoginPage() {
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--background)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', color: 'var(--secondary)', fontSize: '0.9rem', fontWeight: 500 }}>
           <div className={styles.pageSpinner} />
-          <span>Verifying session...</span>
+          <span>Verifying session…</span>
         </div>
       </div>
     );
@@ -133,16 +134,21 @@ export default function LoginPage() {
           <label htmlFor="email" className={styles.label}>
             Email address
           </label>
-          <input
-            id="email"
-            type="email"
-            placeholder="name@example.com"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            className={styles.input}
-          />
+          <div className={styles.inputWrapper}>
+            <span className={styles.inputIcon} aria-hidden="true">
+              <Mail size={16} strokeWidth={1.65} />
+            </span>
+            <input
+              id="email"
+              type="email"
+              placeholder="name@example.com"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              className={`${styles.input} ${styles.inputWithIcon}`}
+            />
+          </div>
         </div>
 
         {/* Password */}
@@ -156,6 +162,9 @@ export default function LoginPage() {
             </Link>
           </div>
           <div className={styles.inputWrapper}>
+            <span className={styles.inputIcon} aria-hidden="true">
+              <Lock size={16} strokeWidth={1.65} />
+            </span>
             <input
               id="password"
               type={showPassword ? 'text' : 'password'}
@@ -164,7 +173,7 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              className={`${styles.input} ${styles.inputHasToggle}`}
+              className={`${styles.input} ${styles.inputWithIcon} ${styles.inputHasToggle}`}
             />
             <button
               type="button"
@@ -173,7 +182,7 @@ export default function LoginPage() {
               aria-label={showPassword ? 'Hide password' : 'Show password'}
               tabIndex={0}
             >
-              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              {showPassword ? <EyeOff size={16} strokeWidth={1.65} /> : <Eye size={16} strokeWidth={1.65} />}
             </button>
           </div>
         </div>
@@ -181,6 +190,7 @@ export default function LoginPage() {
         {/* Error Alert */}
         {error && (
           <div className={styles.alertError} role="alert">
+            <AlertCircle size={16} strokeWidth={1.65} className={styles.alertIcon} aria-hidden="true" />
             <span>{error}</span>
           </div>
         )}
@@ -190,10 +200,13 @@ export default function LoginPage() {
           {loading ? (
             <>
               <span className={styles.spinner} />
-              <span>Signing in...</span>
+              <span>Signing in…</span>
             </>
           ) : (
-            <span>Sign In</span>
+            <>
+              <span>Sign In</span>
+              <ArrowRight size={16} strokeWidth={1.65} className={styles.submitArrow} aria-hidden="true" />
+            </>
           )}
         </button>
       </form>
@@ -202,20 +215,16 @@ export default function LoginPage() {
       {googleClientId && (
         <>
           <div className={styles.divider}>
-            <span>OR</span>
+            <span>or</span>
           </div>
 
           <div className={styles.googleWrapper}>
             <GoogleOAuthProvider clientId={googleClientId}>
-              <GoogleLogin
+              <GoogleAuthButton
+                label="Continue with Google"
+                disabled={loading}
                 onSuccess={handleGoogleSuccess}
                 onError={() => setError('Google Sign In was cancelled or failed.')}
-                theme="outline"
-                size="large"
-                shape="rectangular"
-                text="continue_with"
-                logo_alignment="center"
-                width="380"
               />
             </GoogleOAuthProvider>
           </div>

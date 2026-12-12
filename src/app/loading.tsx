@@ -2,10 +2,11 @@ export default function Loading() {
   return (
     <div
       style={{
-        maxWidth: '1200px',
+        maxWidth: 'var(--container-max)',
         width: '100%',
         margin: '0 auto',
-        padding: '2.5rem 1.5rem 4rem',
+        padding: '2.5rem var(--container-gutter) 4rem',
+        boxSizing: 'border-box',
         display: 'flex',
         flexDirection: 'column',
         gap: '1.5rem',

@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { FaUserCircle, FaEdit, FaSave, FaTimes, FaCalendarAlt, FaEnvelope, FaPhone, FaGraduationCap, FaBookmark } from 'react-icons/fa';
+import { FaUserCircle, FaEdit, FaSave, FaTimes, FaCalendarAlt, FaEnvelope, FaPhone, FaGraduationCap, FaBookmark, FaTrash, FaExclamationTriangle } from 'react-icons/fa';
+import { invalidateStudentCache } from '@/lib/clientCache';
 import { logger } from '@/lib/logger';
 import styles from './page.module.css';
 
@@ -27,6 +28,10 @@ export default function ProfilePage() {
   const [form, setForm] = useState({ name: '', className: '', mobile: '' });
   const [uploading, setUploading] = useState(false);
   const [courses, setCourses] = useState<{id: string, name: string}[]>([]);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   useEffect(() => {
     fetch('/api/student/me')
@@ -156,6 +161,63 @@ export default function ProfilePage() {
       setMessage({ type: 'error', text: 'Failed to remove image.' });
     } finally {
       setUploading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!showDeleteModal) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !deleting) {
+        setShowDeleteModal(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showDeleteModal, deleting]);
+
+  const openDeleteModal = () => {
+    setDeleteConfirmText('');
+    setDeleteError('');
+    setShowDeleteModal(true);
+  };
+
+  const closeDeleteModal = () => {
+    if (deleting) return;
+    setShowDeleteModal(false);
+    setDeleteConfirmText('');
+    setDeleteError('');
+  };
+
+  const handleDeleteAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (deleteConfirmText.trim() !== 'DELETE' || deleting) return;
+
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      const res = await fetch('/api/student/account', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirmation: deleteConfirmText.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setDeleteError(data.error || 'Failed to delete account.');
+        return;
+      }
+
+      document.cookie = 'selected_class=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+      localStorage.removeItem('selectedClass');
+      invalidateStudentCache();
+      window.dispatchEvent(new Event('profileUpdated'));
+      router.replace('/login');
+      router.refresh();
+    } catch {
+      setDeleteError('Something went wrong. Please check your connection and try again.');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -357,7 +419,108 @@ export default function ProfilePage() {
             </div>
           </div>
         </div>
+
+        {/* Danger Zone: Delete Account */}
+        <section className={styles.dangerCard} aria-labelledby="danger-zone-title">
+          <div className={styles.dangerInfo}>
+            <h2 id="danger-zone-title" className={styles.dangerTitle}>
+              <FaExclamationTriangle size={15} aria-hidden="true" />
+              <span>Delete Account</span>
+            </h2>
+            <p className={styles.dangerDesc}>
+              Permanently delete your account, saved favorites, lesson progress, cart items, and purchase records. This action cannot be undone.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={openDeleteModal}
+            className={styles.dangerBtn}
+          >
+            <FaTrash size={12} aria-hidden="true" />
+            <span>Delete Account</span>
+          </button>
+        </section>
       </div>
+
+      {/* Delete Account Confirmation Modal */}
+      {showDeleteModal && (
+        <div
+          className={styles.deleteModalOverlay}
+          onClick={closeDeleteModal}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-account-modal-title"
+            className={styles.deleteModalCard}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className={styles.deleteModalHeader}>
+              <span className={styles.deleteModalBadge} aria-hidden="true">
+                <FaExclamationTriangle size={17} />
+              </span>
+              <button
+                type="button"
+                onClick={closeDeleteModal}
+                disabled={deleting}
+                aria-label="Close delete account dialog"
+                className={styles.deleteModalClose}
+              >
+                <FaTimes size={14} />
+              </button>
+            </div>
+
+            <h3 id="delete-account-modal-title" className={styles.deleteModalTitle}>
+              Delete your account?
+            </h3>
+            <p className={styles.deleteModalBody}>
+              This will permanently erase the account for <strong>{user.email}</strong> along with all saved favorites, likes, lesson completions, and purchase history.
+            </p>
+
+            <form onSubmit={handleDeleteAccount}>
+              <label htmlFor="delete-account-confirm" className={styles.deleteConfirmLabel}>
+                Type <code>DELETE</code> to confirm
+              </label>
+              <input
+                id="delete-account-confirm"
+                type="text"
+                value={deleteConfirmText}
+                onChange={(e) => setDeleteConfirmText(e.target.value)}
+                placeholder="DELETE"
+                autoComplete="off"
+                disabled={deleting}
+                autoFocus
+                className={styles.input}
+              />
+
+              {deleteError && (
+                <div className={`${styles.alertMsg} ${styles.alertError}`} style={{ marginTop: '0.85rem', marginBottom: 0 }}>
+                  {deleteError}
+                </div>
+              )}
+
+              <div className={styles.deleteModalActions}>
+                <button
+                  type="button"
+                  onClick={closeDeleteModal}
+                  disabled={deleting}
+                  className={styles.cancelBtn}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={deleteConfirmText.trim() !== 'DELETE' || deleting}
+                  className={styles.dangerSolidBtn}
+                >
+                  <FaTrash size={12} aria-hidden="true" />
+                  <span>{deleting ? 'Deleting...' : 'Permanently Delete'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Enlarged Image Modal */}
       {showImageModal && user.image && (

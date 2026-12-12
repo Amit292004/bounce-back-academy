@@ -28,6 +28,8 @@ import {
   FileText
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { getViewLink } from "@/lib/utils";
 import {
   getVideoBookmarks,
   saveVideoBookmarks,
@@ -41,6 +43,14 @@ export interface LectureChapter {
   title: string;
   timestamp: number; // in seconds
   description?: string;
+}
+
+export interface PWPlaybackState {
+  currentTime: number;
+  duration: number;
+  playbackRate: number;
+  isPlaying: boolean;
+  isFullscreen: boolean;
 }
 
 export interface PWVideoPlayerProps {
@@ -64,6 +74,13 @@ export interface PWVideoPlayerProps {
   onBack?: () => void;
   onAskDoubt?: (timestamp: number, lectureTitle?: string) => void;
   autoPlay?: boolean;
+  hideHeaderMeta?: boolean;
+  studioMode?: boolean;
+  seekRequest?: { time: number; seq: number } | null;
+  rateRequest?: { rate: number; seq: number } | null;
+  shortcutsTriggerSeq?: number;
+  fullscreenTriggerSeq?: number;
+  onPlaybackStateChange?: (state: PWPlaybackState) => void;
   className?: string;
 }
 
@@ -82,6 +99,13 @@ export default function PWVideoPlayer({
   onBack,
   onAskDoubt,
   autoPlay = false,
+  hideHeaderMeta = false,
+  studioMode = false,
+  seekRequest = null,
+  rateRequest = null,
+  shortcutsTriggerSeq = 0,
+  fullscreenTriggerSeq = 0,
+  onPlaybackStateChange,
   className = ""
 }: PWVideoPlayerProps) {
   const youtubeUrl = initialYoutubeUrl || video?.youtubeLink;
@@ -174,11 +198,25 @@ export default function PWVideoPlayer({
   }, [isPlaying, activeDrawer, isLocked]);
 
   useEffect(() => {
-    resetControlsTimer();
+    if (controlsTimeoutRef.current) {
+      clearTimeout(controlsTimeoutRef.current);
+    }
+    if (isPlaying && activeDrawer === "none" && !isLocked) {
+      controlsTimeoutRef.current = setTimeout(() => {
+        setShowControls(false);
+      }, 3500);
+      return () => {
+        if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
+      };
+    }
+    const id = setTimeout(() => {
+      if (!isLocked) setShowControls(true);
+    }, 0);
     return () => {
+      clearTimeout(id);
       if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
     };
-  }, [isPlaying, activeDrawer, resetControlsTimer]);
+  }, [isPlaying, activeDrawer, isLocked]);
 
   // Sync fullscreen change
   useEffect(() => {
@@ -198,6 +236,59 @@ export default function PWVideoPlayer({
       );
     }
   }, []);
+
+  const handleYoutubeIframeLoad = useCallback(() => {
+    if (iframeRef.current?.contentWindow) {
+      iframeRef.current.contentWindow.postMessage(
+        JSON.stringify({ event: "listening", id: 1, channel: "widget" }),
+        "*"
+      );
+    }
+  }, []);
+
+  // Listen to YouTube player infoDelivery messages for live time, duration & speed
+  useEffect(() => {
+    if (!youtubeId || hasDirectVideo) return;
+    const handleMessage = (event: MessageEvent) => {
+      if (
+        event.origin !== "https://www.youtube.com" &&
+        event.origin !== "https://www.youtube-nocookie.com"
+      ) {
+        return;
+      }
+      if (typeof event.data !== "string") return;
+      try {
+        const payload = JSON.parse(event.data) as {
+          event?: string;
+          info?: {
+            currentTime?: number;
+            duration?: number;
+            playbackRate?: number;
+            playerState?: number;
+          };
+        };
+        if (payload?.event === "infoDelivery" && payload.info) {
+          const info = payload.info;
+          if (typeof info.currentTime === "number" && Number.isFinite(info.currentTime)) {
+            setCurrentTime(info.currentTime);
+          }
+          if (typeof info.duration === "number" && Number.isFinite(info.duration) && info.duration > 0) {
+            setDuration(info.duration);
+          }
+          if (typeof info.playbackRate === "number" && Number.isFinite(info.playbackRate)) {
+            setPlaybackRate(info.playbackRate);
+          }
+          if (typeof info.playerState === "number") {
+            setIsPlaying(info.playerState === 1);
+          }
+        }
+      } catch {
+        // ignore non-JSON postMessage frames
+      }
+    };
+    window.addEventListener("message", handleMessage);
+    return () => window.removeEventListener("message", handleMessage);
+  }, [youtubeId, hasDirectVideo]);
 
   // Core Playback Speed Changer
   const changePlaybackRate = useCallback((rate: number) => {
@@ -366,25 +457,45 @@ export default function PWVideoPlayer({
   // Video Actions
   const togglePlay = useCallback(() => {
     if (isLocked) return;
-    const video = videoRef.current;
-    if (!video) return;
-    if (video.paused) {
-      video.play().then(() => setIsPlaying(true)).catch(() => {});
-    } else {
-      video.pause();
-      setIsPlaying(false);
+    const videoEl = videoRef.current;
+    if (videoEl) {
+      if (videoEl.paused) {
+        videoEl.play().then(() => setIsPlaying(true)).catch(() => {});
+      } else {
+        videoEl.pause();
+        setIsPlaying(false);
+      }
+      resetControlsTimer();
+      return;
     }
-    resetControlsTimer();
-  }, [isLocked, resetControlsTimer]);
+    if (youtubeId) {
+      if (isPlaying) {
+        sendYouTubeCommand("pauseVideo");
+        setIsPlaying(false);
+      } else {
+        sendYouTubeCommand("playVideo");
+        setIsPlaying(true);
+      }
+      resetControlsTimer();
+    }
+  }, [isLocked, isPlaying, youtubeId, sendYouTubeCommand, resetControlsTimer]);
 
   const seekRelative = useCallback((seconds: number) => {
     if (isLocked) return;
-    const video = videoRef.current;
-    if (!video) return;
-    const newTime = Math.max(0, Math.min(video.duration || 0, video.currentTime + seconds));
-    video.currentTime = newTime;
-    setCurrentTime(newTime);
-    resetControlsTimer();
+    const videoEl = videoRef.current;
+    if (videoEl) {
+      const newTime = Math.max(0, Math.min(videoEl.duration || 0, videoEl.currentTime + seconds));
+      videoEl.currentTime = newTime;
+      setCurrentTime(newTime);
+      resetControlsTimer();
+    } else if (youtubeId) {
+      const target = Math.max(0, currentTime + seconds);
+      sendYouTubeCommand("seekTo", [Math.floor(target), true]);
+      setCurrentTime(target);
+      resetControlsTimer();
+    } else {
+      return;
+    }
 
     if (seconds < 0) {
       setRippleLeft(true);
@@ -393,7 +504,7 @@ export default function PWVideoPlayer({
       setRippleRight(true);
       setTimeout(() => setRippleRight(false), 650);
     }
-  }, [isLocked, resetControlsTimer]);
+  }, [isLocked, youtubeId, currentTime, sendYouTubeCommand, resetControlsTimer]);
 
   const seekTo = useCallback((timeInSeconds: number) => {
     if (isLocked) return;
@@ -506,10 +617,15 @@ export default function PWVideoPlayer({
   // Keyboard Shortcuts Listener
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Ignore if typing inside input / textarea
-      if (["INPUT", "TEXTAREA"].includes((e.target as HTMLElement)?.tagName)) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName || "";
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(tag) || target?.isContentEditable) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
 
-      switch (e.key.toLowerCase()) {
+      const key = e.key.toLowerCase();
+      if (key === " " && ["BUTTON", "A"].includes(tag)) return;
+
+      switch (key) {
         case " ":
         case "k":
           e.preventDefault();
@@ -526,8 +642,8 @@ export default function PWVideoPlayer({
           seekRelative(10);
           break;
         case "arrowup":
-          e.preventDefault();
           if (videoRef.current) {
+            e.preventDefault();
             const nextVol = Math.min(1, (videoRef.current.volume || 0) + 0.1);
             videoRef.current.volume = nextVol;
             setVolume(nextVol);
@@ -535,24 +651,28 @@ export default function PWVideoPlayer({
           }
           break;
         case "arrowdown":
-          e.preventDefault();
           if (videoRef.current) {
+            e.preventDefault();
             const nextVol = Math.max(0, (videoRef.current.volume || 0) - 0.1);
             videoRef.current.volume = nextVol;
             setVolume(nextVol);
           }
           break;
         case "m":
-          e.preventDefault();
-          toggleMute();
+          if (videoRef.current) {
+            e.preventDefault();
+            toggleMute();
+          }
           break;
         case "f":
           e.preventDefault();
           toggleFullscreen();
           break;
         case "c":
-          e.preventDefault();
-          setActiveDrawer(prev => prev === "chapters" ? "none" : "chapters");
+          if (chapters.length > 0) {
+            e.preventDefault();
+            setActiveDrawer(prev => prev === "chapters" ? "none" : "chapters");
+          }
           break;
         case ">":
         case ".":
@@ -577,7 +697,7 @@ export default function PWVideoPlayer({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [togglePlay, seekRelative, toggleMute, toggleFullscreen, stepSpeedFaster, stepSpeedSlower]);
+  }, [togglePlay, seekRelative, toggleMute, toggleFullscreen, stepSpeedFaster, stepSpeedSlower, chapters.length]);
 
   // Navigate to Ask AI Doubt solver with lecture & timestamp context
   const handleAskDoubtClick = () => {
@@ -593,7 +713,58 @@ export default function PWVideoPlayer({
     }
   };
 
+  const pdfViewerHref = useMemo(() => {
+    if (!pdfNotesUrl || pdfNotesUrl === "#") return null;
+    const base = getViewLink(pdfNotesUrl);
+    if (base.startsWith("/view")) {
+      return `${base}&title=${encodeURIComponent(`${title} - Notes`)}`;
+    }
+    return base;
+  }, [pdfNotesUrl, title]);
+
+  // External studio sync effects
+  const lastSeqRef = useRef({ seek: 0, rate: 0, shortcuts: 0, fullscreen: 0 });
+
+  useEffect(() => {
+    if (!seekRequest || seekRequest.seq === lastSeqRef.current.seek) return;
+    lastSeqRef.current.seek = seekRequest.seq;
+    Promise.resolve().then(() => seekTo(seekRequest.time));
+  }, [seekRequest, seekTo]);
+
+  useEffect(() => {
+    if (!rateRequest || rateRequest.seq === lastSeqRef.current.rate) return;
+    lastSeqRef.current.rate = rateRequest.seq;
+    Promise.resolve().then(() => changePlaybackRate(rateRequest.rate));
+  }, [rateRequest, changePlaybackRate]);
+
+  useEffect(() => {
+    if (!shortcutsTriggerSeq || shortcutsTriggerSeq === lastSeqRef.current.shortcuts) return;
+    lastSeqRef.current.shortcuts = shortcutsTriggerSeq;
+    Promise.resolve().then(() => {
+      setActiveDrawer((prev) => (prev === "shortcuts" ? "none" : "shortcuts"));
+    });
+  }, [shortcutsTriggerSeq]);
+
+  useEffect(() => {
+    if (!fullscreenTriggerSeq || fullscreenTriggerSeq === lastSeqRef.current.fullscreen) return;
+    lastSeqRef.current.fullscreen = fullscreenTriggerSeq;
+    Promise.resolve().then(() => toggleFullscreen());
+  }, [fullscreenTriggerSeq, toggleFullscreen]);
+
+  const flooredCurrentTime = Math.floor(currentTime);
+  const flooredDuration = Math.floor(duration);
+  useEffect(() => {
+    onPlaybackStateChange?.({
+      currentTime: flooredCurrentTime,
+      duration: flooredDuration,
+      playbackRate,
+      isPlaying,
+      isFullscreen,
+    });
+  }, [flooredCurrentTime, flooredDuration, playbackRate, isPlaying, isFullscreen, onPlaybackStateChange]);
+
   const progressPercent = duration > 0 ? (currentTime / duration) * 100 : 0;
+  const showControlsOverlay = !studioMode || hasDirectVideo;
 
   return (
     <div
@@ -618,7 +789,8 @@ export default function PWVideoPlayer({
         <div className={styles.youtubeWrapper}>
           <iframe
             ref={iframeRef}
-            src={`https://www.youtube.com/embed/${youtubeId}?autoplay=${autoPlay ? 1 : 0}&enablejsapi=1`}
+            onLoad={handleYoutubeIframeLoad}
+            src={`https://www.youtube.com/embed/${youtubeId}?autoplay=${autoPlay ? 1 : 0}&enablejsapi=1&rel=0`}
             title={title}
             className={styles.youtubeIframe}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -700,7 +872,10 @@ export default function PWVideoPlayer({
       )}
 
       {/* Overlay Controls */}
-      <div className={`${styles.controlsOverlay} ${showControls && !isLocked ? styles.visible : ""}`}>
+      {showControlsOverlay && (
+      <div
+        className={`${styles.controlsOverlay} ${!hasDirectVideo && youtubeId ? styles.controlsOverlayYoutube : ""} ${showControls && !isLocked ? styles.visible : ""}`}
+      >
         {/* Top Header Bar */}
         <div className={styles.topBar}>
           <div className={styles.topLeft}>
@@ -709,30 +884,44 @@ export default function PWVideoPlayer({
                 <ArrowLeft size={18} />
               </button>
             )}
-            <div className={styles.lectureMeta}>
-              <span className={styles.lectureTag}>
-                <span>Bounce Back Academy</span>
-                {subtitle && <><span>•</span><span>{subtitle}</span></>}
-              </span>
-              <span className={styles.lectureTitle} title={title}>
-                {title}
-              </span>
-            </div>
+            {(!hideHeaderMeta || isFullscreen) && (
+              <div className={styles.lectureMeta}>
+                <span className={styles.lectureTag}>
+                  <span>Bounce Back Academy</span>
+                  {subtitle && <><span>•</span><span>{subtitle}</span></>}
+                </span>
+                <span className={styles.lectureTitle} title={title}>
+                  {title}
+                </span>
+              </div>
+            )}
           </div>
 
           <div className={styles.topRight}>
-            {pdfNotesUrl && pdfNotesUrl !== "#" && (
-              <a
-                href={pdfNotesUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={styles.badgeBtn}
-                title="Open Lecture Notes PDF"
-                style={{ textDecoration: "none" }}
-              >
-                <FileText size={13} />
-                <span>PDF</span>
-              </a>
+            {pdfViewerHref && (
+              pdfViewerHref.startsWith("/view") ? (
+                <Link
+                  href={pdfViewerHref}
+                  className={styles.badgeBtn}
+                  title="Open Lecture Notes PDF"
+                  style={{ textDecoration: "none" }}
+                >
+                  <FileText size={13} />
+                  <span>PDF</span>
+                </Link>
+              ) : (
+                <a
+                  href={pdfViewerHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={styles.badgeBtn}
+                  title="Open Lecture Notes PDF"
+                  style={{ textDecoration: "none" }}
+                >
+                  <FileText size={13} />
+                  <span>PDF</span>
+                </a>
+              )
             )}
 
             {/* Study Bookmarks Drawer Button */}
@@ -788,7 +977,8 @@ export default function PWVideoPlayer({
           </div>
         </div>
 
-        {/* Bottom Bar: Timeline & Controls */}
+        {/* Bottom Bar: Timeline & Controls (shown for direct HTML5 video so YouTube native controls stay unobstructed) */}
+        {hasDirectVideo && (
         <div className={styles.bottomSection}>
           {hasDirectVideo && (
             <div
@@ -985,7 +1175,9 @@ export default function PWVideoPlayer({
             </div>
           </div>
         </div>
+        )}
       </div>
+      )}
 
       {/* Popover Menu: Speed with Slower / Faster Steppers & Presets */}
       {activeDrawer === "speed" && (

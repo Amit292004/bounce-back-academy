@@ -9,7 +9,6 @@ import {
   BookOpen,
   Star,
   Bell,
-  Sparkles,
   GraduationCap,
 } from 'lucide-react';
 import styles from './LearningWorkspaceHeader.module.css';
@@ -62,60 +61,93 @@ export default function LearningWorkspaceHeader({
       : `Official syllabus notes, solved board papers, and video lessons for ${displayTitle}`;
 
   const resolvedBackHref = isSkills ? '/#class-finder' : isSpecialExam ? '/exams' : backHref;
-  const resolvedBackLabel = isSkills ? 'Back to Curriculum Directory' : isSpecialExam ? 'Back to Competitive Exams' : backLabel;
+  const resolvedBackLabel = isSkills
+    ? 'Back to Curriculum Directory'
+    : isSpecialExam
+      ? 'Back to Competitive Exams'
+      : backLabel;
 
-  const tabs: Array<{ id: WorkspaceTab; label: string; icon: React.ReactNode; count?: number }> = [
-    { id: 'home', label: 'Overview', icon: <LayoutGrid size={18} /> },
-    { id: 'study', label: 'Study Material', icon: <BookOpen size={18} />, count: counts?.study },
-    { id: 'premium', label: 'Premium Store', icon: <Star size={18} />, count: counts?.premium },
-    { id: 'notices', label: 'Notices', icon: <Bell size={18} />, count: counts?.notices },
+  const tabs: Array<{
+    id: WorkspaceTab;
+    label: string;
+    shortLabel: string;
+    icon: React.ReactNode;
+    count?: number;
+  }> = [
+    { id: 'home', label: 'Overview', shortLabel: 'Overview', icon: <LayoutGrid size={16} /> },
+    {
+      id: 'study',
+      label: 'Study Material',
+      shortLabel: 'Study',
+      icon: <BookOpen size={16} />,
+      count: counts?.study,
+    },
+    {
+      id: 'premium',
+      label: 'Premium Store',
+      shortLabel: 'Premium',
+      icon: <Star size={16} />,
+      count: counts?.premium,
+    },
+    {
+      id: 'notices',
+      label: 'Notices',
+      shortLabel: 'Notices',
+      icon: <Bell size={16} />,
+      count: counts?.notices,
+    },
   ];
 
   return (
     <header className={styles.workspaceHeader}>
       <div className={styles.headerCard}>
-        {/* Top row: Identity & Actions */}
         <div className={styles.topRow}>
-          <div className={styles.identityArea}>
-            <Link
-              href={resolvedBackHref}
-              className={styles.backBtn}
-              title={resolvedBackLabel}
-              aria-label={resolvedBackLabel}
-            >
-              <ChevronLeft size={20} />
-            </Link>
+          <div className={styles.topBar}>
+            <div className={styles.identityHead}>
+              <Link
+                href={resolvedBackHref}
+                className={styles.backBtn}
+                title={resolvedBackLabel}
+                aria-label={resolvedBackLabel}
+              >
+                <ChevronLeft size={18} />
+              </Link>
 
-            <div className={styles.titles}>
-              <div className={styles.titleRow}>
-                <h1 className={styles.className}>{displayTitle}</h1>
-                <span className={styles.badge}>{categoryBadge}</span>
+              <div className={styles.titleBlock}>
+                <div className={styles.titleRow}>
+                  <h1 className={styles.className}>{displayTitle}</h1>
+                  <span className={styles.badgeDesktop}>{categoryBadge}</span>
+                </div>
               </div>
-              <p className={styles.subtitle}>{subtitle}</p>
             </div>
-          </div>
 
-          <div className={styles.actionsArea}>
             <button
               type="button"
               className={styles.switchClassBtn}
               onClick={onOpenClassSwitcher}
               aria-label={`Change class or exam from ${displayTitle}`}
             >
-              <GraduationCap size={16} />
-              <span>Change Class</span>
-              <ChevronDown size={14} />
+              <GraduationCap size={15} className={styles.switchIcon} aria-hidden="true" />
+              <span className={styles.switchLabelDesktop}>Change Class</span>
+              <span className={styles.switchLabelMobile} aria-hidden="true">
+                Switch
+              </span>
+              <ChevronDown size={13} aria-hidden="true" />
             </button>
+          </div>
+
+          <div className={styles.metaRow}>
+            <span className={styles.badgeMobile}>{categoryBadge}</span>
+            <p className={styles.subtitle}>{subtitle}</p>
           </div>
         </div>
 
-        {/* Divider */}
-        <div className={styles.divider} />
-
-        {/* Bottom row: Workspace Navigation Tabs */}
         <nav className={styles.tabsRow} aria-label="Class workspace navigation">
           {tabs.map((tab) => {
             const isActive = activeTab === tab.id;
+            const hasCount = typeof tab.count === 'number' && tab.count > 0;
+            const ariaLabel = hasCount ? `${tab.label} (${tab.count})` : tab.label;
+
             return (
               <button
                 key={tab.id}
@@ -123,12 +155,19 @@ export default function LearningWorkspaceHeader({
                 className={`${styles.tabBtn} ${isActive ? styles.tabBtnActive : ''}`}
                 onClick={() => onTabChange(tab.id)}
                 aria-current={isActive ? 'page' : undefined}
+                aria-label={ariaLabel}
               >
-                {tab.icon}
-                <span>{tab.label}</span>
-                {typeof tab.count === 'number' && tab.count > 0 && (
-                  <span className={styles.tabCount}>{tab.count}</span>
-                )}
+                <span className={styles.tabTop}>
+                  <span className={styles.tabIconWrap} aria-hidden="true">
+                    {tab.icon}
+                  </span>
+                  {hasCount && <span className={styles.tabCountInline}>{tab.count}</span>}
+                </span>
+                <span className={styles.labelFull}>{tab.label}</span>
+                <span className={styles.labelShort} aria-hidden="true">
+                  {tab.shortLabel}
+                </span>
+                {hasCount && <span className={styles.tabCountDesktop}>{tab.count}</span>}
               </button>
             );
           })}

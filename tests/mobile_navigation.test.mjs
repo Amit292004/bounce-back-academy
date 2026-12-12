@@ -28,8 +28,8 @@ describe('SaaS Mobile Navigation Architecture & Drawer Verification Suite', () =
     assert.ok(navbarContent.includes('styles.drawerGuestCard'), 'Footer must contain guest card');
   });
 
-  test('LEARNING group organizes core learning routes cleanly', () => {
-    assert.ok(navbarContent.includes('LEARNING'), 'Must have LEARNING group label');
+  test('Learning group organizes core learning routes cleanly', () => {
+    assert.ok(navbarContent.includes('Learning'), 'Must have Learning group label');
     assert.ok(navbarContent.includes('href="/courses"'), 'Must link to /courses');
     assert.ok(navbarContent.includes('href="/library"'), 'Must link to /library');
   });
@@ -41,8 +41,8 @@ describe('SaaS Mobile Navigation Architecture & Drawer Verification Suite', () =
     assert.ok(navbarContent.includes('drawerSubmenuToggle'), 'Must have toggle for nested resources');
   });
 
-  test('CAMPUS group contains platform tools and community features', () => {
-    assert.ok(navbarContent.includes('CAMPUS'), 'Must have CAMPUS group label');
+  test('Campus group contains platform tools and community features', () => {
+    assert.ok(navbarContent.includes('Campus'), 'Must have Campus group label');
     assert.ok(navbarContent.includes('href="/ai-tutor"'), 'Must link to /ai-tutor');
     assert.ok(navbarContent.includes('href="/announcements"'), 'Must link to /announcements');
     assert.ok(navbarContent.includes('href="/quiz"'), 'Must link to /quiz');

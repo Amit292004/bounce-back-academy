@@ -1,3 +1,4 @@
+/* Hallmark · mode: redesign · genre: editorial · surface: paper · v2.0.0 */
 .header {
   position: fixed;
   top: 0;
@@ -5,213 +6,191 @@
   right: 0;
   width: 100%;
   z-index: 200;
-  background-color: var(--header-bg, #ffffff);
-  border-bottom: 1px solid var(--header-border, var(--surface-border));
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  background-color: var(--header-bg);
+  border-bottom: 1px solid var(--header-border);
+  transition: border-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
 }
 
 .header.scrolled {
-  border-bottom-color: var(--header-border, var(--surface-border));
-  box-shadow: var(--header-shadow, 0 4px 20px rgba(0, 0, 0, 0.08));
+  background-color: color-mix(in oklch, var(--header-bg) 88%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border-bottom-color: var(--surface-border-strong);
+  box-shadow: var(--header-shadow);
 }
 
 .headerSpacer {
-  height: var(--header-height, 70px);
+  height: var(--header-height);
   width: 100%;
   flex-shrink: 0;
 }
 
 .inner {
-  max-width: 1280px;
+  width: 100%;
+  max-width: var(--container-max);
+  box-sizing: border-box;
   margin: 0 auto;
-  padding: 0 1.25rem;
+  padding: 0 var(--container-gutter);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  height: var(--header-height, 70px);
-  gap: 0.75rem;
+  justify-content: flex-start;
+  height: var(--header-height);
+  gap: var(--space-sm);
   position: relative;
 }
 
-/* ── Logo ── */
+/* Brand */
 .logoLink {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--space-sm);
+  min-height: 36px;
   text-decoration: none;
   flex-shrink: 0;
+  min-width: 0;
+  border-radius: var(--radius-xs);
 }
 
 .logoImg {
-  width: 32px;
-  height: 32px;
-  border-radius: 7px;
+  display: block;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-xs);
   object-fit: contain;
-  background: #ffffff;
+  background: var(--logo-surface);
+  border: 1px solid var(--surface-border);
+  flex-shrink: 0;
 }
 
 .logoText {
-  font-weight: 700;
-  font-size: 0.92rem;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.96rem;
+  line-height: 1;
   white-space: nowrap;
   color: var(--foreground);
   letter-spacing: -0.01em;
 }
 
-.logoBrand {
-  color: var(--foreground);
-  background: none;
-  -webkit-background-clip: unset;
-  -webkit-text-fill-color: initial;
-  background-clip: unset;
-}
-
-/* ── Desktop Nav ── */
+/* Desktop Nav */
 .desktopNav {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: var(--space-2xs);
   position: relative;
+  margin: 0 auto;
+  flex-shrink: 0;
 }
 
-/* Dropdown trigger buttons */
 .navBtn {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  padding: 0.45rem 0.6rem;
-  border-radius: 8px;
-  border: none;
+  gap: var(--space-2xs);
+  padding: 0 9px;
+  min-height: 36px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
   background: transparent;
-  color: var(--foreground);
-  font-size: 0.855rem;
+  color: var(--secondary);
+  font-size: 0.84rem;
   font-weight: 500;
+  line-height: 1;
   cursor: pointer;
-  opacity: 0.85;
-  transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
-  letter-spacing: -0.01em;
+  transition: color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .navBtn:hover,
 .navBtnActive {
-  opacity: 1;
-  background: var(--surface-card);
   color: var(--foreground);
+  background: var(--surface-card);
 }
 
 .chevron {
-  font-size: 0.65rem;
   opacity: 0.7;
-  transition: transform 0.2s ease;
+  transition: transform var(--dur-micro) var(--ease-out);
 }
 
 .chevronOpen {
   transform: rotate(180deg);
 }
 
-/* Regular nav links */
 .navLink {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  padding: 0.45rem 0.6rem;
-  border-radius: 8px;
+  gap: var(--space-xs);
+  padding: 0 9px;
+  min-height: 36px;
+  border-radius: var(--radius-sm);
   font-weight: 500;
-  color: var(--foreground);
-  font-size: 0.855rem;
-  transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
-  opacity: 0.85;
+  color: var(--secondary);
+  font-size: 0.84rem;
+  line-height: 1;
+  transition: color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
   text-decoration: none;
-  letter-spacing: -0.01em;
   position: relative;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .navLink:hover {
-  opacity: 1;
-  background: var(--surface-card);
   color: var(--foreground);
+  background: var(--surface-card);
 }
 
 .navLinkActive {
   font-weight: 600;
-  color: var(--foreground);
-  background: var(--surface-card);
-  opacity: 1;
+  color: var(--accent-text);
+  background: var(--accent-soft);
 }
 
-/* AI Tutor special nav button styling */
-.aiTutorLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  white-space: nowrap;
-}
-
-.aiTutorIcon {
-  color: var(--primary);
-  font-size: 0.9rem;
-  flex-shrink: 0;
-  opacity: 0.9;
-  transition: transform 0.15s ease, opacity 0.15s ease;
-}
-
-.aiTutorLink:hover .aiTutorIcon {
-  opacity: 1;
-  transform: scale(1.08);
-}
-
-/* New badge dot */
 .dot {
   display: inline-block;
   width: 6px;
   height: 6px;
-  background: #ef4444;
+  background: var(--accent);
   border-radius: 50%;
   flex-shrink: 0;
-  box-shadow: 0 0 0 2px var(--background);
 }
 
-/* ── Mega Dropdown ── */
+/* Mega Dropdown */
 .mega {
   position: absolute;
-  top: calc(100% + 8px);
+  top: calc(100% + var(--space-xs));
   left: 0;
   background: var(--surface);
   border: 1px solid var(--surface-border);
-  border-radius: 14px;
-  box-shadow: 0 8px 32px rgba(0,0,0,0.1), 0 2px 8px rgba(0,0,0,0.06);
-  padding: 0.5rem;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: var(--space-xs);
   z-index: 300;
   min-width: 480px;
-  animation: megaDrop 0.18s ease-out forwards;
+  max-width: calc(100vw - 32px);
+  animation: megaDrop var(--dur-short) var(--ease-out) forwards;
   transform-origin: top left;
 }
 
 @keyframes megaDrop {
-  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  from { opacity: 0; transform: translateY(-6px) scale(0.985); }
   to   { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .megaGrid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2px;
 }
 
 .megaItem {
   display: flex;
   align-items: flex-start;
-  gap: 0.75rem;
-  padding: 0.85rem 1rem;
-  border-radius: 10px;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-sm);
   text-decoration: none;
   color: var(--foreground);
-  transition: background 0.15s ease;
+  transition: background-color var(--dur-micro) var(--ease-out);
 }
 
 .megaItem:hover {
@@ -219,60 +198,53 @@
 }
 
 .megaIcon {
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-xs);
   border: 1px solid var(--surface-border);
   background: var(--background);
   display: flex;
   align-items: center;
   justify-content: center;
-  opacity: 0.7;
+  color: var(--secondary);
   flex-shrink: 0;
-  transition: opacity 0.15s ease;
-  color: var(--foreground);
+  transition: color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
 }
 
 .megaItem:hover .megaIcon {
-  opacity: 1;
-  border-color: color-mix(in srgb, var(--foreground) 24%, transparent);
-  color: var(--foreground);
+  color: var(--accent-text);
+  border-color: var(--accent-border);
+}
+
+.megaText {
+  min-width: 0;
 }
 
 .megaLabel {
-  font-size: 0.88rem;
+  font-size: 0.875rem;
   font-weight: 600;
-  margin-bottom: 0.18rem;
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  letter-spacing: -0.01em;
-}
-
-.megaBadge {
-  font-size: 0.58rem;
-  font-weight: 700;
-  padding: 0.12rem 0.4rem;
-  border-radius: 4px;
-  background: var(--brand-orange-light);
-  border: 1px solid var(--brand-orange-border);
-  color: var(--brand-orange-text);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  margin-bottom: 2px;
+  color: var(--foreground);
 }
 
 .megaDesc {
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   color: var(--secondary);
-  opacity: 1;
   line-height: 1.4;
 }
 
-/* ── Auth Buttons ── */
+/* Search & Auth */
+.desktopSearchWrap {
+  display: flex;
+  align-items: center;
+  flex: 0 1 172px;
+  min-width: 0;
+}
+
 .desktopAuth {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: var(--space-xs);
   flex-shrink: 0;
 }
 
@@ -280,50 +252,50 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.46rem 0.9rem;
-  border-radius: 8px;
-  font-size: 0.835rem;
-  font-weight: 600;
-  background: var(--foreground);
-  color: var(--background);
-  border: none;
+  padding: 0 var(--space-sm);
+  min-height: 36px;
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+  font-weight: 500;
+  line-height: 1;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border: 1px solid transparent;
   cursor: pointer;
   text-decoration: none;
-  transition: opacity 0.15s ease;
-  letter-spacing: -0.01em;
+  transition: background-color var(--dur-micro) var(--ease-out);
   white-space: nowrap;
 }
 
 .authBtn:hover {
-  opacity: 0.85;
-  color: var(--background);
+  background: var(--primary-hover);
 }
 
 .authBtnGhost {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.46rem 0.82rem;
-  border-radius: 8px;
-  font-size: 0.835rem;
+  padding: 0 var(--space-sm);
+  min-height: 36px;
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
   font-weight: 500;
+  line-height: 1;
   background: transparent;
   color: var(--foreground);
   border: 1px solid var(--surface-border);
   cursor: pointer;
   text-decoration: none;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-  letter-spacing: -0.01em;
+  transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
   white-space: nowrap;
 }
 
 .authBtnGhost:hover {
   background: var(--surface-card);
-  border-color: color-mix(in srgb, var(--foreground) 24%, transparent);
-  color: var(--foreground);
+  border-color: var(--surface-border-strong);
 }
 
-/* ── User Account Menu Dropdown ── */
+/* User Account Menu */
 .userMenuContainer {
   position: relative;
   display: flex;
@@ -333,27 +305,33 @@
 .userTriggerBtn {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.35rem 0.75rem 0.35rem 0.45rem;
-  border-radius: 999px;
+  gap: var(--space-xs);
+  padding: 0 var(--space-sm) 0 var(--space-xs);
+  min-height: 36px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--surface-border);
-  background: var(--surface-card);
+  background: var(--surface);
   color: var(--foreground);
   cursor: pointer;
-  transition: background-color 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), border-color 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), transform 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+  transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
   white-space: nowrap;
 }
 
 .userTriggerBtn:hover,
 .userTriggerActive {
-  background: var(--surface);
-  border-color: color-mix(in srgb, var(--foreground) 25%, transparent);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+  background: var(--surface-card);
+  border-color: var(--surface-border-strong);
+}
+
+.userTriggerBtn:disabled,
+.drawerSearchBox:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .avatarImg {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   object-fit: cover;
   aspect-ratio: 1 / 1;
@@ -361,58 +339,49 @@
 }
 
 .avatarPlaceholder {
-  font-size: 1.45rem;
-  color: var(--primary);
+  color: var(--secondary);
   flex-shrink: 0;
 }
 
 .userName {
   font-size: 0.84rem;
-  font-weight: 600;
-  max-width: 120px;
+  font-weight: 500;
+  max-width: 112px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  letter-spacing: -0.01em;
 }
 
 .userChevron {
-  font-size: 0.62rem;
-  opacity: 0.6;
-  transition: transform 0.2s ease;
+  opacity: 0.7;
+  transition: transform var(--dur-micro) var(--ease-out);
 }
 
 .userDropdownMenu {
   position: absolute;
-  top: calc(100% + 8px);
+  top: calc(100% + var(--space-xs));
   right: 0;
-  min-width: 240px;
+  min-width: 256px;
   background: var(--surface);
   border: 1px solid var(--surface-border);
-  border-radius: 14px;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.14), 0 3px 10px rgba(0, 0, 0, 0.06);
-  padding: 0.5rem;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: var(--space-xs);
   z-index: 350;
-  animation: userDrop 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: userDrop var(--dur-short) var(--ease-out) forwards;
   transform-origin: top right;
 }
 
 @keyframes userDrop {
-  from {
-    opacity: 0;
-    transform: translateY(-6px) scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+  from { opacity: 0; transform: translateY(-6px) scale(0.985); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .userDropdownHeader {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.6rem 0.75rem 0.75rem;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-sm) var(--space-sm);
 }
 
 .userDropdownAvatarWrap {
@@ -420,16 +389,15 @@
 }
 
 .userDropdownAvatar {
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   object-fit: cover;
   aspect-ratio: 1 / 1;
 }
 
 .userDropdownPlaceholder {
-  font-size: 2.2rem;
-  color: var(--primary);
+  color: var(--secondary);
 }
 
 .userDropdownInfo {
@@ -441,7 +409,7 @@
 
 .userDropdownName {
   font-size: 0.88rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--foreground);
   white-space: nowrap;
   overflow: hidden;
@@ -449,19 +417,18 @@
 }
 
 .userDropdownEmail {
-  font-size: 0.75rem;
+  font-size: 0.76rem;
   color: var(--secondary);
-  opacity: 1;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-top: 1px;
+  margin-top: 2px;
 }
 
 .userDropdownDivider {
   height: 1px;
   background: var(--surface-border);
-  margin: 0.35rem 0;
+  margin: var(--space-2xs) 0;
 }
 
 .userDropdownList {
@@ -473,12 +440,12 @@
 .userDropdownItem {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
-  padding: 0.6rem 0.75rem;
-  border-radius: 9px;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-sm);
   text-decoration: none;
   color: var(--foreground);
-  transition: background 0.12s ease;
+  transition: background-color var(--dur-micro) var(--ease-out);
 }
 
 .userDropdownItem:hover {
@@ -490,7 +457,7 @@
 }
 
 .userDropdownItemPrimary:hover {
-  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+  background: var(--surface-card);
 }
 
 .userDropdownIcon {
@@ -499,11 +466,10 @@
   justify-content: center;
   width: 28px;
   height: 28px;
-  border-radius: 7px;
+  border-radius: var(--radius-xs);
   background: var(--background);
   border: 1px solid var(--surface-border);
-  color: var(--foreground);
-  opacity: 0.85;
+  color: var(--secondary);
   flex-shrink: 0;
 }
 
@@ -517,104 +483,172 @@
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--foreground);
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 .userDropdownItemDesc {
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   color: var(--secondary);
-  opacity: 1;
-  line-height: 1.2;
+  line-height: 1.3;
   margin-top: 2px;
 }
 
 .userDropdownFooter {
-  padding-top: 0.2rem;
+  padding-top: 2px;
 }
 
 .userDropdownLogout {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
+  gap: var(--space-sm);
   width: 100%;
-  padding: 0.6rem 0.75rem;
-  border-radius: 9px;
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-sm);
   border: none;
   background: transparent;
-  color: #ef4444;
-  font-size: 0.84rem;
-  font-weight: 600;
+  color: var(--error);
+  font-size: 0.85rem;
+  font-weight: 500;
   cursor: pointer;
   text-align: left;
-  transition: background 0.12s ease;
+  transition: background-color var(--dur-micro) var(--ease-out);
 }
 
 .userDropdownLogout:hover {
-  background: rgba(239, 68, 68, 0.08);
+  background: var(--error-soft);
 }
 
-.userDropdownDelete {
+/* Cart Button */
+.cartIconBtn {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+  color: var(--foreground);
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+  flex-shrink: 0;
+}
+
+.cartIconBtn:hover {
+  background: var(--surface-card);
+  border-color: var(--surface-border-strong);
+}
+
+.cartBadge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.68rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 var(--space-2xs);
+  border-radius: 999px;
   display: flex;
   align-items: center;
-  gap: 0.65rem;
-  width: 100%;
-  padding: 0.55rem 0.75rem;
-  border-radius: 9px;
-  border: none;
+  justify-content: center;
+  line-height: 1;
+  border: 2px solid var(--header-bg);
+}
+
+/* Mobile Actions & Drawer */
+.mobileActions {
+  display: none;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.mobileActionBtn {
   background: transparent;
-  color: var(--secondary);
-  font-size: 0.8rem;
-  font-weight: 500;
-  text-decoration: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--foreground);
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
-  text-align: left;
-  transition: background-color 0.12s ease, color 0.12s ease;
-  box-sizing: border-box;
+  transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+  flex-shrink: 0;
+  position: relative;
+  padding: 0;
 }
 
-.userDropdownDelete:hover {
-  background: rgba(239, 68, 68, 0.08);
-  color: #ef4444;
+.mobileActionBtn:hover {
+  background: var(--surface-card);
+  border-color: var(--surface-border);
 }
 
-/* ── Mobile Navigation Drawer Backdrop ── */
+.mobileActionBtn:active {
+  transform: scale(0.95);
+}
+
+.mobileMenuBtn {
+  background: var(--surface-card);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+  color: var(--foreground);
+  width: 36px;
+  height: 36px;
+  margin-left: var(--space-2xs);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+  flex-shrink: 0;
+  position: relative;
+  padding: 0;
+}
+
+.mobileMenuBtn:hover {
+  background: var(--surface-raised);
+  border-color: var(--surface-border-strong);
+}
+
+.mobileMenuBtn:active {
+  transform: scale(0.95);
+}
+
 .drawerBackdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  background: var(--overlay-backdrop);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
   z-index: 1050;
-  animation: backdropFade 0.18s ease-out forwards;
 }
 
-@keyframes backdropFade {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-/* ── Mobile Navigation Drawer Panel ── */
 .mobileDrawer {
   position: fixed;
   top: 0;
   right: 0;
   bottom: 0;
   width: 100%;
-  max-width: 360px;
-  height: 100vh;
+  max-width: 380px;
   height: 100dvh;
   background: var(--surface);
   border-left: 1px solid var(--surface-border);
   z-index: 1060;
   display: flex;
   flex-direction: column;
-  box-shadow: -8px 0 28px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--shadow-lg);
   transform: translateX(100%);
-  transition: transform 0.24s var(--ease-drawer, cubic-bezier(0.32, 0.72, 0, 1)), visibility 0.24s;
+  transition: transform var(--dur-short) var(--ease-drawer), visibility var(--dur-short);
   visibility: hidden;
   pointer-events: none;
   overflow: hidden;
-  will-change: transform;
 }
 
 .mobileDrawerOpen {
@@ -623,31 +657,44 @@
   pointer-events: auto;
 }
 
-/* 1. Drawer Header */
 .drawerHeader {
-  height: var(--header-height, 70px);
-  padding: 0 1rem;
+  height: var(--header-height);
+  padding: 0 var(--space-md);
   border-bottom: 1px solid var(--surface-border);
   display: flex;
   align-items: center;
   justify-content: space-between;
   background: var(--surface);
   flex-shrink: 0;
-  gap: 0.75rem;
+  gap: var(--space-xs);
 }
 
 .drawerLogoLink {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: var(--space-xs);
   text-decoration: none;
   min-width: 0;
-  flex: 1;
+  flex: 1 1 auto;
+  border-radius: var(--radius-xs);
+}
+
+.drawerLogoImg {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  object-fit: contain;
+  background: var(--logo-surface);
+  border: 1px solid var(--surface-border);
+  flex-shrink: 0;
 }
 
 .drawerLogoText {
-  font-weight: 700;
-  font-size: 0.92rem;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.94rem;
+  line-height: 1.1;
   color: var(--foreground);
   white-space: nowrap;
   overflow: hidden;
@@ -658,24 +705,24 @@
 .drawerHeaderActions {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 6px;
   flex-shrink: 0;
 }
 
 .drawerActionBtn,
 .drawerCloseBtn {
-  background: transparent;
+  background: var(--background);
   border: 1px solid var(--surface-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: var(--foreground);
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   position: relative;
-  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.14s ease;
+  transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
   padding: 0;
   flex-shrink: 0;
 }
@@ -683,151 +730,169 @@
 .drawerActionBtn:hover,
 .drawerCloseBtn:hover {
   background: var(--surface-card);
-  border-color: color-mix(in srgb, var(--foreground) 24%, transparent);
+  border-color: var(--surface-border-strong);
 }
 
-.drawerCloseBtn {
-  color: var(--foreground);
+.drawerActionBtn:active,
+.drawerCloseBtn:active {
+  transform: scale(0.95);
 }
 
 .drawerCartBadge {
   position: absolute;
   top: -4px;
   right: -4px;
-  background: var(--primary);
-  color: var(--primary-foreground);
-  font-size: 0.6rem;
-  font-weight: 800;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.65rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   min-width: 16px;
   height: 16px;
-  padding: 0 3px;
+  padding: 0 var(--space-2xs);
   border-radius: 999px;
   display: flex;
   align-items: center;
   justify-content: center;
   line-height: 1;
+  border: 1.5px solid var(--surface);
 }
 
-/* 2. Drawer Body */
 .drawerBody {
   flex: 1;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0.85rem 0.85rem 1.25rem;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding: var(--space-sm) var(--space-md) var(--space-md);
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0;
+}
+
+.drawerBody::-webkit-scrollbar {
+  display: none;
 }
 
 .drawerSearchBox {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.6rem 0.8rem;
-  border-radius: 9px;
+  gap: var(--space-sm);
+  padding: 0 var(--space-sm);
+  min-height: 42px;
+  border-radius: var(--radius-sm);
   background: var(--surface-card);
   border: 1px solid var(--surface-border);
   color: var(--foreground);
   cursor: pointer;
-  margin-bottom: 0.75rem;
+  margin-bottom: var(--space-md);
   text-align: left;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
 }
 
 .drawerSearchBox:hover {
-  border-color: color-mix(in srgb, var(--foreground) 24%, transparent);
+  border-color: var(--surface-border-strong);
+}
+
+.drawerSearchBox:active {
+  background: var(--surface-raised);
 }
 
 .drawerSearchIcon {
   color: var(--secondary);
-  opacity: 1;
   flex-shrink: 0;
 }
 
 .drawerSearchPlaceholder {
-  font-size: 0.84rem;
+  font-size: 0.875rem;
   color: var(--secondary);
-  opacity: 1;
   flex: 1;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.drawerSearchKbd {
-  font-family: inherit;
-  font-size: 0.65rem;
-  padding: 0.15rem 0.35rem;
-  border-radius: 4px;
-  background: var(--surface-highlight);
-  border: 1px solid var(--surface-border);
-  opacity: 0.85;
+.drawerSearchTrailing {
+  color: var(--muted);
+  flex-shrink: 0;
+  opacity: 0.75;
 }
 
 .drawerGroup {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
+  gap: 2px;
 }
 
 .drawerGroupHeader {
-  padding: 0.4rem 0.65rem 0.25rem;
+  padding: 0 var(--space-xs) 6px;
 }
 
 .drawerGroupLabel {
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--foreground);
-  opacity: 0.45;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.01em;
 }
 
 .drawerNavList {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
+  gap: 2px;
 }
 
 .drawerNavItem {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
-  padding: 0.55rem 0.65rem;
-  border-radius: 8px;
+  gap: 10px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
   color: var(--foreground);
   text-decoration: none;
-  font-size: 0.875rem;
+  font-size: 0.9rem;
   font-weight: 500;
-  transition: background-color 0.14s ease, color 0.14s ease;
+  line-height: 1.25;
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
   min-height: 40px;
 }
 
 .drawerNavItem:hover {
-  background: var(--surface-card);
-  color: var(--foreground);
+  background: var(--surface-hover);
+}
+
+.drawerNavItem:active {
+  background: var(--surface-active);
 }
 
 .drawerNavItemActive {
-  background: var(--surface-card);
-  color: var(--primary);
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-text);
   font-weight: 600;
+}
+
+.drawerNavItemActive:hover {
+  background: var(--accent-soft);
 }
 
 .drawerNavIcon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  opacity: 0.75;
+  color: var(--secondary);
   flex-shrink: 0;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
 }
 
 .drawerNavItemActive .drawerNavIcon {
-  opacity: 1;
-  color: var(--primary);
+  color: var(--accent-text);
 }
 
 .drawerNavTitle {
@@ -845,148 +910,130 @@
 .drawerExpandableRow {
   display: flex;
   align-items: center;
+  gap: var(--space-2xs);
 }
 
 .drawerNavMainItem {
   flex: 1;
+  min-width: 0;
 }
 
 .drawerSubmenuToggle {
   background: transparent;
-  border: none;
-  color: var(--foreground);
-  opacity: 0.65;
-  padding: 0.55rem 0.65rem;
-  border-radius: 6px;
+  border: 1px solid transparent;
+  color: var(--secondary);
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: opacity 0.15s ease, background 0.15s ease;
+  flex-shrink: 0;
+  transition: color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
 }
 
 .drawerSubmenuToggle:hover {
-  opacity: 1;
-  background: var(--surface-card);
+  color: var(--foreground);
+  background: var(--surface-hover);
 }
 
 .drawerChevron {
-  transition: transform 0.2s ease;
+  transition: transform var(--dur-micro) var(--ease-out);
 }
 
 .drawerChevronRotated {
   transform: rotate(180deg);
 }
 
+.drawerSubmenuWrap {
+  overflow: hidden;
+}
+
 .drawerSubmenu {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
-  margin-left: 1.25rem;
-  padding-left: 0.6rem;
-  border-left: 1px solid var(--surface-border);
-  margin-top: 0.15rem;
-  margin-bottom: 0.35rem;
+  gap: 2px;
+  margin-left: 22px;
+  padding-left: var(--space-sm);
+  border-left: 1px solid var(--surface-border-strong);
+  margin-top: 2px;
+  margin-bottom: var(--space-xs);
 }
 
 .drawerSubItem {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.45rem 0.55rem;
-  border-radius: 6px;
-  color: var(--foreground);
+  gap: var(--space-xs);
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-xs);
+  border: 1px solid transparent;
+  color: var(--secondary);
   text-decoration: none;
-  font-size: 0.82rem;
+  font-size: 0.85rem;
   font-weight: 500;
-  opacity: 0.8;
-  transition: background-color 0.14s ease, opacity 0.14s ease, color 0.14s ease;
+  min-height: 36px;
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
 }
 
 .drawerSubItem:hover {
-  background: var(--surface-card);
-  opacity: 1;
+  background: var(--surface-hover);
+  color: var(--foreground);
 }
 
 .drawerSubItemActive {
-  background: var(--surface-card);
-  color: var(--primary);
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-text);
   font-weight: 600;
-  opacity: 1;
 }
 
 .drawerSubIcon {
   display: inline-flex;
   align-items: center;
-  opacity: 0.7;
+  justify-content: center;
+  width: 18px;
+  flex-shrink: 0;
 }
 
 .drawerDivider {
   height: 1px;
   background: var(--surface-border);
-  margin: 0.45rem 0;
-  opacity: 0.75;
-}
-
-.drawerPillBadge {
-  font-size: 0.62rem;
-  font-weight: 700;
-  padding: 0.12rem 0.45rem;
-  border-radius: 999px;
-  background: rgba(16, 185, 129, 0.12);
-  color: #10b981;
-  border: 1px solid rgba(16, 185, 129, 0.25);
-  letter-spacing: 0.02em;
-}
-
-:global(.light) .drawerPillBadge {
-  color: #047857;
-}
-
-.drawerPillBadgeAccent {
-  font-size: 0.62rem;
-  font-weight: 700;
-  padding: 0.12rem 0.45rem;
-  border-radius: 999px;
-  background: rgba(249, 115, 22, 0.12);
-  color: var(--brand-orange-text);
-  border: 1px solid rgba(249, 115, 22, 0.25);
-  letter-spacing: 0.02em;
+  margin: var(--space-sm) 0;
+  flex-shrink: 0;
 }
 
 .drawerDot {
   width: 6px;
   height: 6px;
-  background: #ef4444;
+  background: var(--accent);
   border-radius: 50%;
   margin-left: auto;
   flex-shrink: 0;
 }
 
-/* 3. Drawer Footer */
 .drawerFooter {
-  padding: 0.75rem 0.85rem calc(0.75rem + env(safe-area-inset-bottom));
+  padding: var(--space-sm) var(--space-md) calc(var(--space-sm) + var(--safe-bottom));
   border-top: 1px solid var(--surface-border);
-  background: var(--surface);
+  background: var(--background);
   flex-shrink: 0;
 }
 
 .drawerAccountCard {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: var(--space-sm);
 }
 
 .drawerAccountHeader {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
-  padding-bottom: 0.25rem;
+  gap: var(--space-sm);
 }
 
 .drawerAccountAvatar {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   overflow: hidden;
   display: flex;
@@ -1002,7 +1049,6 @@
   height: 100%;
   border-radius: 50%;
   object-fit: cover;
-  aspect-ratio: 1 / 1;
   display: block;
 }
 
@@ -1023,23 +1069,17 @@
 }
 
 .drawerAccountEmail {
-  font-size: 0.74rem;
+  font-size: 0.76rem;
   color: var(--secondary);
-  opacity: 1;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.drawerThemeToggleWrap {
-  margin-left: auto;
-  flex-shrink: 0;
-}
-
 .drawerAccountGrid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0.35rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-xs);
 }
 
 .drawerAccountBtn,
@@ -1047,76 +1087,52 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.45rem;
-  padding: 0.48rem 0.6rem;
-  border-radius: 8px;
-  font-size: 0.8rem;
+  gap: var(--space-xs);
+  min-height: 38px;
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
   font-weight: 500;
   text-decoration: none;
   background: var(--surface-card);
   color: var(--foreground);
   border: 1px solid var(--surface-border);
-  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.14s ease;
+  transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
   cursor: pointer;
   white-space: nowrap;
 }
 
 .drawerAccountBtn:hover {
-  border-color: color-mix(in srgb, var(--foreground) 24%, transparent);
-  background: var(--surface-highlight);
+  border-color: var(--surface-border-strong);
+  background: var(--surface-raised);
 }
 
 .drawerAccountBtnActive {
-  background: var(--surface-card);
-  color: var(--primary);
+  background: var(--accent-soft);
+  color: var(--accent-text);
   font-weight: 600;
-  border-color: var(--primary);
+  border-color: var(--accent-border);
 }
 
 .drawerLogoutBtn {
-  color: #ef4444;
-  border-color: rgba(239, 68, 68, 0.25);
+  color: var(--error);
+  border-color: var(--error-border);
   background: transparent;
 }
 
 .drawerLogoutBtn:hover {
-  background: rgba(239, 68, 68, 0.08);
-  border-color: rgba(239, 68, 68, 0.4);
-}
-
-.drawerDeleteBtn {
-  grid-column: span 2;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  padding: 0.45rem 0.6rem;
-  border-radius: 8px;
-  font-size: 0.78rem;
-  font-weight: 500;
-  text-decoration: none;
-  background: transparent;
-  color: var(--secondary);
-  border: 1px dashed rgba(239, 68, 68, 0.3);
-  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
-  cursor: pointer;
-}
-
-.drawerDeleteBtn:hover {
-  background: rgba(239, 68, 68, 0.08);
-  color: #ef4444;
-  border-color: #ef4444;
+  background: var(--error-soft);
 }
 
 .drawerGuestCard {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: var(--space-sm);
 }
 
 .drawerGuestActions {
   display: flex;
-  gap: 0.45rem;
+  gap: var(--space-xs);
 }
 
 .drawerGuestLoginBtn,
@@ -1125,213 +1141,131 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.55rem 0.75rem;
-  border-radius: 8px;
-  font-size: 0.84rem;
+  min-height: 40px;
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
   font-weight: 600;
   text-decoration: none;
   text-align: center;
-  transition: background-color 0.14s ease, border-color 0.14s ease, opacity 0.14s ease, transform 0.14s ease;
+  transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
 }
 
 .drawerGuestLoginBtn {
-  background: var(--surface-card);
+  background: var(--surface);
   color: var(--foreground);
   border: 1px solid var(--surface-border);
 }
 
 .drawerGuestLoginBtn:hover {
-  border-color: color-mix(in srgb, var(--foreground) 24%, transparent);
+  border-color: var(--surface-border-strong);
+  background: var(--surface-card);
 }
 
 .drawerGuestRegisterBtn {
-  background: var(--primary);
-  color: var(--primary-foreground);
-  border: 1px solid var(--primary);
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 1px solid transparent;
+  box-shadow: var(--shadow-button);
 }
 
 .drawerGuestRegisterBtn:hover {
-  opacity: 0.9;
+  background: var(--accent-hover);
 }
 
 .drawerGuestFooter {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-top: 0.15rem;
+  gap: var(--space-sm);
 }
 
 .drawerSupportLink {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  font-size: 0.78rem;
+  gap: var(--space-xs);
+  font-size: 0.8rem;
   color: var(--secondary);
-  opacity: 1;
   text-decoration: none;
-  transition: opacity 0.15s ease, color 0.15s ease;
 }
 
 .drawerSupportLink:hover {
-  opacity: 1;
-}
-
-@media (max-width: 480px) {
-  .mobileDrawer {
-    max-width: 100%;
-    border-left: none;
-  }
+  color: var(--foreground);
 }
 
 @media (max-width: 1280px) {
   .inner {
-    padding: 0 1rem;
-    gap: 0.55rem;
+    gap: var(--space-xs);
   }
   .logoText, .drawerLogoText {
-    font-size: 0.9rem;
+    font-size: 0.92rem;
   }
-  .desktopNav {
-    gap: 0.1rem;
-  }
-  .navBtn,
-  .navLink {
-    padding: 0.42rem 0.52rem;
-    font-size: 0.83rem;
-  }
-  .desktopAuth {
-    gap: 0.4rem;
-  }
-  .authBtn,
-  .authBtnGhost {
-    padding: 0.42rem 0.72rem;
-    font-size: 0.8rem;
-  }
-  .userName {
-    max-width: 85px;
+  .desktopSearchWrap {
+    flex: 0 1 164px;
   }
 }
 
-@media (max-width: 1120px) {
+@media (max-width: 1199px) {
+  .desktopSearchWrap {
+    flex: 0 0 auto;
+  }
+}
+
+@media (max-width: 1160px) {
+  .inner {
+    gap: var(--space-xs);
+  }
+  .logoText,
+  .drawerLogoText {
+    font-size: 0.88rem;
+  }
+  .navBtn,
+  .navLink {
+    padding: 0 7px;
+    font-size: 0.8125rem;
+  }
+  .authBtn {
+    padding: 0 var(--space-sm);
+    font-size: 0.8125rem;
+  }
+  .authBtnGhost {
+    padding: 0 10px;
+    font-size: 0.8125rem;
+  }
   .userName {
     display: none;
   }
 }
 
-.cartIconBtn {
-  position: relative;
-  background: transparent;
-  border: 1px solid var(--surface-border);
-  border-radius: 8px;
-  color: var(--foreground);
-  width: 34px;
-  height: 34px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  flex-shrink: 0;
-}
-
-.cartIconBtn:hover {
-  background: var(--surface-card);
-  border-color: color-mix(in srgb, var(--foreground) 25%, transparent);
-}
-
-.cartBadge {
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  background: var(--primary);
-  color: var(--primary-foreground);
-  font-size: 0.65rem;
-  font-weight: 800;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 4px;
-  border-radius: 999px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
-  animation: popIn 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-}
-
-@keyframes popIn {
-  0% { transform: scale(0); }
-  100% { transform: scale(1); }
-}
-
-.mobileActions {
-  display: none;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.mobileActionBtn,
-.mobileMenuBtn {
-  background: transparent;
-  border: 1px solid var(--surface-border);
-  border-radius: 8px;
-  color: var(--foreground);
-  width: 38px;
-  height: 38px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  flex-shrink: 0;
-  position: relative;
-  padding: 0;
-}
-
-.mobileActionBtn:hover,
-.mobileMenuBtn:hover {
-  background: var(--surface-card);
-  border-color: color-mix(in srgb, var(--foreground) 24%, transparent);
-}
-
-.desktopSearchWrap {
-  display: flex;
-  align-items: center;
-  flex-shrink: 1;
+@media (max-width: 1080px) {
+  .logoLink {
+    gap: var(--space-xs);
+  }
+  .logoText,
+  .drawerLogoText {
+    font-size: 0.85rem;
+  }
+  .navBtn,
+  .navLink {
+    padding: 0 6px;
+    font-size: 0.8rem;
+  }
+  .authBtn {
+    padding: 0 10px;
+    font-size: 0.8rem;
+  }
+  .authBtnGhost {
+    padding: 0 8px;
+    font-size: 0.8rem;
+  }
 }
 
 @media (max-width: 1024px) {
-  .headerSpacer {
-    height: 60px;
-  }
-
   .inner {
-    height: 60px;
-    padding: 0 1rem;
-    gap: 0.6rem;
+    max-width: var(--container-max);
+    justify-content: space-between;
+    gap: var(--space-sm);
   }
-
-  .drawerHeader {
-    height: 60px;
-  }
-
-  .logoImg {
-    width: 28px;
-    height: 28px;
-    border-radius: 6px;
-  }
-
-  .logoText, .drawerLogoText {
-    font-size: 0.92rem;
-  }
-
-  .cartIconBtn,
-  .mobileActionBtn,
-  .mobileMenuBtn {
-    width: 36px;
-    height: 36px;
-  }
-
   .desktopNav,
   .desktopAuth,
   .desktopSearchWrap {
@@ -1344,65 +1278,55 @@
 }
 
 @media (max-width: 480px) {
+  .mobileDrawer {
+    max-width: 100%;
+    border-left: none;
+  }
   .inner {
-    padding: 0 0.75rem;
-    gap: 0.4rem;
+    gap: var(--space-xs);
   }
-
-  .drawerHeader {
-    padding: 0 0.75rem;
-    gap: 0.4rem;
-  }
-
   .logoLink,
   .drawerLogoLink {
     min-width: 0;
     flex: 1 1 auto;
-    gap: 0.5rem;
+    gap: 6px;
   }
-
+  .logoImg,
+  .drawerLogoImg {
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+  }
   .logoText,
   .drawerLogoText {
-    font-size: 0.92rem;
+    font-size: 0.875rem;
+    letter-spacing: -0.015em;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    min-width: 0;
-  }
-
-  .mobileActions {
-    flex-shrink: 0;
-    gap: 0.25rem;
-  }
-
-  .mobileActionBtn,
-  .mobileMenuBtn {
-    width: 36px;
-    height: 36px;
-    min-width: 36px;
   }
 }
 
-@media (max-width: 340px) {
-  .inner {
-    padding: 0 0.5rem;
-    gap: 0.25rem;
+@media (max-width: 359px) {
+  .drawerHeader,
+  .drawerBody,
+  .drawerFooter {
+    padding-left: var(--space-sm);
+    padding-right: var(--space-sm);
   }
-
-  .drawerHeader {
-    padding: 0 0.5rem;
-    gap: 0.25rem;
-  }
-
   .logoText,
   .drawerLogoText {
-    font-size: 0.8rem;
+    font-size: 0.84rem;
   }
+}
 
-  .mobileActionBtn,
-  .mobileMenuBtn {
-    width: 32px;
-    height: 32px;
-    min-width: 32px;
+@media (prefers-reduced-motion: reduce) {
+  .header,
+  .mobileDrawer,
+  .drawerBackdrop,
+  .mega,
+  .userDropdownMenu {
+    animation: none;
+    transition: none;
   }
 }

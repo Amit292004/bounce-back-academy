@@ -4,13 +4,10 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, useEffect, useRef } from 'react';
-import { FaBars, FaTimes, FaUserCircle, FaChevronDown } from 'react-icons/fa';
+import { AnimatePresence, motion, MotionConfig, useReducedMotion } from 'framer-motion';
 import {
   ShoppingCart,
   Compass,
-  GraduationCap,
-  Target,
-  Code,
   BookOpen,
   FileText,
   HelpCircle,
@@ -21,13 +18,16 @@ import {
   MessageSquare,
   Bookmark,
   Star,
-  Sparkles,
+  Layers,
   LayoutDashboard,
   User,
+  UserCircle2,
   LogOut,
   Search,
+  Menu,
   X,
   ChevronDown,
+  ChevronRight,
 } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 import ThemeToggle from '@/components/ThemeToggle';
@@ -40,8 +40,6 @@ import {
 import {
   UniversalSearchModal,
   DesktopSearchTrigger,
-  MobileSearchTrigger,
-  MobileMenuSearchTrigger,
   useUniversalSearch,
 } from '@/components/search';
 import styles from './Navbar.module.css';
@@ -58,7 +56,6 @@ interface NavItem {
   href: string;
   desc: string;
   icon: React.ReactNode;
-  badge?: string;
 }
 
 const resources: NavItem[] = [
@@ -66,42 +63,25 @@ const resources: NavItem[] = [
     label: 'Question Papers',
     href: '/papers',
     desc: 'Past papers from 2016 onwards',
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
-      </svg>
-    ),
+    icon: <FileText size={16} strokeWidth={1.75} aria-hidden="true" />,
   },
   {
     label: 'Study Notes',
     href: '/notes',
     desc: 'Structured notes for every chapter',
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-      </svg>
-    ),
+    icon: <BookOpen size={16} strokeWidth={1.75} aria-hidden="true" />,
   },
   {
     label: 'Video Lectures',
     href: '/videos',
-    desc: 'Expert video lessons by subject',
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-        <polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
-      </svg>
-    ),
+    desc: 'Video lessons organized by subject',
+    icon: <Video size={16} strokeWidth={1.75} aria-hidden="true" />,
   },
   {
     label: 'Study Library',
     href: '/library',
-    desc: 'Search all notes, papers & videos',
-    badge: 'Search',
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-      </svg>
-    ),
+    desc: 'Search notes, papers, and videos',
+    icon: <Search size={16} strokeWidth={1.75} aria-hidden="true" />,
   },
 ];
 
@@ -109,45 +89,26 @@ const platform: NavItem[] = [
   {
     label: 'Quiz & Tests',
     href: '/quiz',
-    desc: 'AI-generated MCQ practice tests',
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
-      </svg>
-    ),
+    desc: 'Timed MCQ practice assessments',
+    icon: <CheckSquare size={16} strokeWidth={1.75} aria-hidden="true" />,
   },
   {
     label: 'Premium Store',
     href: '/premium',
-    desc: 'Unlock paid notes, papers & courses',
-    badge: 'New',
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="2" y="5" width="20" height="14" rx="2" ry="2"/>
-        <line x1="2" y1="10" x2="22" y2="10"/>
-        <path d="M6 15h2M12 15h4"/>
-      </svg>
-    ),
+    desc: 'Curated packs, papers, and courses',
+    icon: <Layers size={16} strokeWidth={1.75} aria-hidden="true" />,
   },
   {
     label: 'Discussion Forum',
     href: '/forum',
-    desc: 'Ask doubts, discuss topics',
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-      </svg>
-    ),
+    desc: 'Ask doubts and exchange notes',
+    icon: <MessageSquare size={16} strokeWidth={1.75} aria-hidden="true" />,
   },
   {
     label: 'Saved Favourites',
     href: '/favorites',
-    desc: 'Your bookmarked papers & notes',
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
-      </svg>
-    ),
+    desc: 'Your bookmarked papers and notes',
+    icon: <Bookmark size={16} strokeWidth={1.75} aria-hidden="true" />,
   },
 ];
 
@@ -164,16 +125,14 @@ export default function Navbar() {
   const [hasNewAnnouncement, setHasNewAnnouncement] = useState(false);
   const [megaOpen, setMegaOpen] = useState<'resources' | 'platform' | null>(null);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [avatarError, setAvatarError] = useState(false);
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const [libraryExpanded, setLibraryExpanded] = useState(false);
   const megaRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
+  const prefersReducedMotion = useReducedMotion();
 
-  useEffect(() => {
-    setAvatarError(false);
-  }, [auth.image]);
+  const avatarError = Boolean(auth.image?.trim() && failedAvatarUrl === auth.image.trim());
 
-  // Main initialization effect (branding, announcements, event listeners)
   useEffect(() => {
     const checkAnnouncements = async () => {
       const cached = sessionStorage.getItem('bb_announcement_checked');
@@ -207,12 +166,13 @@ export default function Navbar() {
     };
   }, []);
 
-  // Auth checking effect (runs on mount, pathname changes, or custom profile update event)
   useEffect(() => {
-    const cached = getCachedStudentMe();
-    if (cached) {
-      setAuth(cached);
-    }
+    const rafId = window.requestAnimationFrame(() => {
+      const cached = getCachedStudentMe();
+      if (cached) {
+        setAuth(cached);
+      }
+    });
 
     const checkAuth = async (force = false) => {
       try {
@@ -229,6 +189,7 @@ export default function Navbar() {
     };
     window.addEventListener('profileUpdated', onProfileUpdated);
     return () => {
+      window.cancelAnimationFrame(rafId);
       window.removeEventListener('profileUpdated', onProfileUpdated);
     };
   }, [pathname]);
@@ -237,7 +198,7 @@ export default function Navbar() {
     let rafId = 0;
     const updateScrolled = () => {
       rafId = 0;
-      const next = window.scrollY > 20;
+      const next = window.scrollY > 12;
       setScrolled((prev) => (prev === next ? prev : next));
     };
 
@@ -254,7 +215,6 @@ export default function Navbar() {
     };
   }, []);
 
-  // Close mega menu and user menu on outside click
   useEffect(() => {
     const handler = (e: MouseEvent) => {
       if (megaRef.current && !megaRef.current.contains(e.target as Node)) {
@@ -268,7 +228,6 @@ export default function Navbar() {
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  // Close menus on Escape key
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -281,7 +240,6 @@ export default function Navbar() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [menuOpen, megaOpen, userMenuOpen]);
 
-  // Lock body scroll and set class when mobile menu is open
   useEffect(() => {
     if (menuOpen) {
       document.body.classList.add('mobile-drawer-open');
@@ -296,7 +254,6 @@ export default function Navbar() {
     };
   }, [menuOpen]);
 
-  // Close menus on route change during render to avoid cascading updates
   if (pathname !== prevPathname) {
     setPrevPathname(pathname);
     setMegaOpen(null);
@@ -317,588 +274,582 @@ export default function Navbar() {
   const isActive = (href: string) =>
     pathname === href || (href !== '/' && pathname.startsWith(href + '/'));
 
-  const isResourcesActive = () => {
-    return resources.some(item => isActive(item.href));
-  };
-
-  const isPlatformActive = () => {
-    return platform.some(item => isActive(item.href));
-  };
+  const isResourcesActive = () => resources.some(item => isActive(item.href));
+  const isPlatformActive = () => platform.some(item => isActive(item.href));
 
   return (
-    <>
+    <MotionConfig reducedMotion="user">
       <header className={`${styles.header} ${scrolled ? styles.scrolled : ''}`}>
-      <div className={styles.inner}>
-
-        {/* Logo */}
-        <Link href="/?noredirect=true" className={styles.logoLink}>
-          <Image src={siteLogo || '/logo.png'} alt="Bounce Back Academy" width={32} height={32} className={styles.logoImg} />
-          <span className={styles.logoText}>
-            Bounce Back Academy
-          </span>
-        </Link>
-
-        {/* Desktop Nav — mega menus */}
-        <nav className={styles.desktopNav} aria-label="Main navigation" ref={megaRef}>
-          {/* Resources dropdown */}
-          <button
-            className={`${styles.navBtn} ${megaOpen === 'resources' || isResourcesActive() ? styles.navBtnActive : ''}`}
-            onClick={() => setMegaOpen(megaOpen === 'resources' ? null : 'resources')}
-            aria-expanded={megaOpen === 'resources'}
-            aria-haspopup="menu"
-          >
-            Resources
-            <FaChevronDown className={`${styles.chevron} ${megaOpen === 'resources' ? styles.chevronOpen : ''}`} />
-          </button>
-
-          {/* Platform dropdown */}
-          <button
-            className={`${styles.navBtn} ${megaOpen === 'platform' || isPlatformActive() ? styles.navBtnActive : ''}`}
-            onClick={() => setMegaOpen(megaOpen === 'platform' ? null : 'platform')}
-            aria-expanded={megaOpen === 'platform'}
-            aria-haspopup="menu"
-          >
-            Platform
-            <FaChevronDown className={`${styles.chevron} ${megaOpen === 'platform' ? styles.chevronOpen : ''}`} />
-          </button>
-
-          <Link href="/courses" className={`${styles.navLink} ${isActive('/courses') ? styles.navLinkActive : ''}`}>
-            Courses
-          </Link>
-          <Link
-            href="/ai-tutor"
-            className={`${styles.navLink} ${styles.aiTutorLink} ${isActive('/ask') || isActive('/ai-tutor') ? styles.navLinkActive : ''}`}
-          >
-            <Bot size={16} className={styles.aiTutorIcon} aria-hidden="true" />
-            <span>AI Tutor</span>
-          </Link>
-          <Link href="/announcements" className={`${styles.navLink} ${isActive('/announcements') ? styles.navLinkActive : ''}`}>
-            Announcements
-            {hasNewAnnouncement && <span className={styles.dot} aria-hidden="true" />}
+        <div className={styles.inner}>
+          {/* Brand Wordmark */}
+          <Link href="/?noredirect=true" className={styles.logoLink} aria-label="Bounce Back Academy home">
+            <Image src={siteLogo || '/logo.png'} alt="" width={30} height={30} className={styles.logoImg} />
+            <span className={styles.logoText}>Bounce Back Academy</span>
           </Link>
 
-          {/* Mega dropdown */}
-          {megaOpen && (
-            <div className={`${styles.mega} ${styles.megaOpen}`} role="menu" aria-label={megaOpen === 'resources' ? 'Resources menu' : 'Platform menu'}>
-              <div className={styles.megaGrid}>
-                {(megaOpen === 'resources' ? resources : platform).map((item) => (
-                  <Link key={item.href} href={item.href} className={styles.megaItem} role="menuitem" onClick={() => setMegaOpen(null)}>
-                    <div className={styles.megaIcon}>{item.icon}</div>
-                    <div>
-                      <div className={styles.megaLabel}>
-                        {item.label}
-                        {'badge' in item && item.badge && <span className={styles.megaBadge}>{item.badge}</span>}
+          {/* Desktop Navigation */}
+          <nav className={styles.desktopNav} aria-label="Main navigation" ref={megaRef}>
+            <button
+              type="button"
+              className={`${styles.navBtn} ${megaOpen === 'resources' || isResourcesActive() ? styles.navBtnActive : ''}`}
+              onClick={() => setMegaOpen(megaOpen === 'resources' ? null : 'resources')}
+              aria-expanded={megaOpen === 'resources'}
+              aria-haspopup="menu"
+            >
+              <span>Resources</span>
+              <ChevronDown size={14} strokeWidth={1.75} className={`${styles.chevron} ${megaOpen === 'resources' ? styles.chevronOpen : ''}`} aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              className={`${styles.navBtn} ${megaOpen === 'platform' || isPlatformActive() ? styles.navBtnActive : ''}`}
+              onClick={() => setMegaOpen(megaOpen === 'platform' ? null : 'platform')}
+              aria-expanded={megaOpen === 'platform'}
+              aria-haspopup="menu"
+            >
+              <span>Platform</span>
+              <ChevronDown size={14} strokeWidth={1.75} className={`${styles.chevron} ${megaOpen === 'platform' ? styles.chevronOpen : ''}`} aria-hidden="true" />
+            </button>
+
+            <Link href="/courses" className={`${styles.navLink} ${isActive('/courses') ? styles.navLinkActive : ''}`}>
+              Courses
+            </Link>
+
+            <Link
+              href="/ai-tutor"
+              className={`${styles.navLink} ${isActive('/ask') || isActive('/ai-tutor') ? styles.navLinkActive : ''}`}
+            >
+              AI Tutor
+            </Link>
+
+            <Link href="/announcements" className={`${styles.navLink} ${isActive('/announcements') ? styles.navLinkActive : ''}`}>
+              <span>Announcements</span>
+              {hasNewAnnouncement && <span className={styles.dot} role="status" aria-label="New announcements available" />}
+            </Link>
+
+            {megaOpen && (
+              <div className={styles.mega} role="menu" aria-label={megaOpen === 'resources' ? 'Resources menu' : 'Platform menu'}>
+                <div className={styles.megaGrid}>
+                  {(megaOpen === 'resources' ? resources : platform).map((item) => (
+                    <Link key={item.href} href={item.href} className={styles.megaItem} role="menuitem" onClick={() => setMegaOpen(null)}>
+                      <div className={styles.megaIcon}>{item.icon}</div>
+                      <div className={styles.megaText}>
+                        <div className={styles.megaLabel}>{item.label}</div>
+                        <div className={styles.megaDesc}>{item.desc}</div>
                       </div>
-                      <div className={styles.megaDesc}>{item.desc}</div>
-                    </div>
-                  </Link>
-                ))}
+                    </Link>
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
-        </nav>
+            )}
+          </nav>
 
-        {/* Desktop Universal Search Trigger */}
-        <div className={styles.desktopSearchWrap}>
-          <DesktopSearchTrigger onClick={openSearch} />
+          {/* Desktop Search */}
+          <div className={styles.desktopSearchWrap}>
+            <DesktopSearchTrigger onClick={openSearch} placeholder="Search..." />
+          </div>
+
+          {/* Desktop Auth & Controls */}
+          <div className={styles.desktopAuth}>
+            {auth.authenticated ? (
+              <div className={styles.userMenuContainer} ref={userMenuRef}>
+                <button
+                  type="button"
+                  className={`${styles.userTriggerBtn} ${userMenuOpen ? styles.userTriggerActive : ''}`}
+                  onClick={() => setUserMenuOpen(!userMenuOpen)}
+                  aria-expanded={userMenuOpen}
+                  aria-haspopup="true"
+                  aria-label="User account menu"
+                >
+                  {auth.image?.trim() && !avatarError ? (
+                    <Image
+                      src={auth.image.trim()}
+                      alt=""
+                      width={24}
+                      height={24}
+                      className={styles.avatarImg}
+                      onError={() => setFailedAvatarUrl(auth.image?.trim() || null)}
+                    />
+                  ) : (
+                    <UserCircle2 size={18} strokeWidth={1.75} className={styles.avatarPlaceholder} aria-hidden="true" />
+                  )}
+                  <span className={styles.userName}>{auth.name || auth.email || 'Account'}</span>
+                  <ChevronDown size={13} strokeWidth={1.75} className={`${styles.userChevron} ${userMenuOpen ? styles.chevronOpen : ''}`} aria-hidden="true" />
+                </button>
+
+                {userMenuOpen && (
+                  <div className={styles.userDropdownMenu} role="menu">
+                    <div className={styles.userDropdownHeader}>
+                      <div className={styles.userDropdownAvatarWrap}>
+                        {auth.image?.trim() && !avatarError ? (
+                          <Image src={auth.image.trim()} alt="" width={36} height={36} className={styles.userDropdownAvatar} />
+                        ) : (
+                          <UserCircle2 size={28} strokeWidth={1.5} className={styles.userDropdownPlaceholder} aria-hidden="true" />
+                        )}
+                      </div>
+                      <div className={styles.userDropdownInfo}>
+                        <div className={styles.userDropdownName}>{auth.name || 'Student'}</div>
+                        {auth.email && <div className={styles.userDropdownEmail}>{auth.email}</div>}
+                      </div>
+                    </div>
+
+                    <div className={styles.userDropdownDivider} />
+
+                    <div className={styles.userDropdownList}>
+                      <Link
+                        href="/dashboard"
+                        className={`${styles.userDropdownItem} ${styles.userDropdownItemPrimary}`}
+                        onClick={() => setUserMenuOpen(false)}
+                        role="menuitem"
+                      >
+                        <span className={styles.userDropdownIcon}>
+                          <LayoutDashboard size={15} strokeWidth={1.75} aria-hidden="true" />
+                        </span>
+                        <div className={styles.userDropdownItemContent}>
+                          <span className={styles.userDropdownItemLabel}>Dashboard</span>
+                          <span className={styles.userDropdownItemDesc}>Progress and recent lessons</span>
+                        </div>
+                      </Link>
+
+                      <Link
+                        href="/profile"
+                        className={styles.userDropdownItem}
+                        onClick={() => setUserMenuOpen(false)}
+                        role="menuitem"
+                      >
+                        <span className={styles.userDropdownIcon}>
+                          <User size={15} strokeWidth={1.75} aria-hidden="true" />
+                        </span>
+                        <div className={styles.userDropdownItemContent}>
+                          <span className={styles.userDropdownItemLabel}>My Profile</span>
+                          <span className={styles.userDropdownItemDesc}>Class and account settings</span>
+                        </div>
+                      </Link>
+
+                      <Link
+                        href="/favorites"
+                        className={styles.userDropdownItem}
+                        onClick={() => setUserMenuOpen(false)}
+                        role="menuitem"
+                      >
+                        <span className={styles.userDropdownIcon}>
+                          <Bookmark size={15} strokeWidth={1.75} aria-hidden="true" />
+                        </span>
+                        <div className={styles.userDropdownItemContent}>
+                          <span className={styles.userDropdownItemLabel}>Saved Favourites</span>
+                          <span className={styles.userDropdownItemDesc}>Bookmarked notes and papers</span>
+                        </div>
+                      </Link>
+                    </div>
+
+                    <div className={styles.userDropdownDivider} />
+
+                    <div className={styles.userDropdownFooter}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUserMenuOpen(false);
+                          handleLogout();
+                        }}
+                        className={styles.userDropdownLogout}
+                        role="menuitem"
+                      >
+                        <LogOut size={15} strokeWidth={1.75} aria-hidden="true" />
+                        <span>Sign Out</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
+                <Link href="/login" className={styles.authBtnGhost}>Sign In</Link>
+                <Link href="/register" className={styles.authBtn}>Create Account</Link>
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={openCart}
+              className={styles.cartIconBtn}
+              aria-label={`Open shopping cart (${itemCount} items)`}
+              title="Shopping Cart"
+            >
+              <ShoppingCart size={16} strokeWidth={1.75} aria-hidden="true" />
+              {itemCount > 0 && <span className={styles.cartBadge}>{itemCount}</span>}
+            </button>
+
+            <ThemeToggle variant="monochrome" />
+          </div>
+
+          {/* Mobile Actions */}
+          <div className={styles.mobileActions}>
+            <button
+              type="button"
+              onClick={openSearch}
+              className={styles.mobileActionBtn}
+              aria-label="Search"
+              title="Search"
+            >
+              <Search size={18} strokeWidth={1.65} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={openCart}
+              className={styles.mobileActionBtn}
+              aria-label={`Open shopping cart (${itemCount} items)`}
+              title="Shopping Cart"
+            >
+              <ShoppingCart size={18} strokeWidth={1.65} aria-hidden="true" />
+              {itemCount > 0 && <span className={styles.cartBadge}>{itemCount}</span>}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMenuOpen(!menuOpen)}
+              className={styles.mobileMenuBtn}
+              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={menuOpen}
+            >
+              {menuOpen ? <X size={18} strokeWidth={1.65} aria-hidden="true" /> : <Menu size={18} strokeWidth={1.65} aria-hidden="true" />}
+            </button>
+          </div>
         </div>
 
-        {/* Auth */}
-        <div className={styles.desktopAuth}>
-          {auth.authenticated ? (
-            <div className={styles.userMenuContainer} ref={userMenuRef}>
+        {/* Mobile Drawer Backdrop */}
+        <AnimatePresence>
+          {menuOpen && (
+            <motion.div
+              key="mobile-drawer-backdrop"
+              className={styles.drawerBackdrop}
+              onClick={() => setMenuOpen(false)}
+              aria-hidden="true"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: prefersReducedMotion ? 0.01 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+            />
+          )}
+        </AnimatePresence>
+
+        {/* Mobile Navigation Drawer */}
+        <div
+          className={`${styles.mobileDrawer} ${menuOpen ? styles.mobileDrawerOpen : ''}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation Menu"
+          aria-hidden={!menuOpen}
+        >
+          {/* Region 1: Drawer Header */}
+          <div className={styles.drawerHeader}>
+            <Link
+              href="/?noredirect=true"
+              className={styles.drawerLogoLink}
+              onClick={() => setMenuOpen(false)}
+            >
+              <Image
+                src={siteLogo || '/logo.png'}
+                alt=""
+                width={28}
+                height={28}
+                className={styles.drawerLogoImg}
+              />
+              <span className={styles.drawerLogoText}>Bounce Back Academy</span>
+            </Link>
+
+            <div className={styles.drawerHeaderActions}>
               <button
                 type="button"
-                className={`${styles.userTriggerBtn} ${userMenuOpen ? styles.userTriggerActive : ''}`}
-                onClick={() => setUserMenuOpen(!userMenuOpen)}
-                aria-expanded={userMenuOpen}
-                aria-haspopup="true"
-                aria-label="User account menu"
+                onClick={() => {
+                  setMenuOpen(false);
+                  openCart();
+                }}
+                className={styles.drawerActionBtn}
+                aria-label={`Open shopping cart (${itemCount} items)`}
+                title="Shopping Cart"
               >
-                {auth.image?.trim() ? (
-                  <Image src={auth.image.trim()} alt="" width={26} height={26} className={styles.avatarImg} />
-                ) : (
-                  <FaUserCircle className={styles.avatarPlaceholder} />
-                )}
-                <span className={styles.userName}>{auth.name || auth.email || 'My Account'}</span>
-                <FaChevronDown className={`${styles.userChevron} ${userMenuOpen ? styles.chevronOpen : ''}`} />
+                <ShoppingCart size={16} strokeWidth={1.65} aria-hidden="true" />
+                {itemCount > 0 && <span className={styles.drawerCartBadge}>{itemCount}</span>}
               </button>
-
-              {userMenuOpen && (
-                <div className={styles.userDropdownMenu} role="menu">
-                  <div className={styles.userDropdownHeader}>
-                    <div className={styles.userDropdownAvatarWrap}>
-                      {auth.image?.trim() ? (
-                        <Image src={auth.image.trim()} alt="" width={38} height={38} className={styles.userDropdownAvatar} />
-                      ) : (
-                        <FaUserCircle className={styles.userDropdownPlaceholder} />
-                      )}
-                    </div>
-                    <div className={styles.userDropdownInfo}>
-                      <div className={styles.userDropdownName}>{auth.name || 'Student'}</div>
-                      {auth.email && <div className={styles.userDropdownEmail}>{auth.email}</div>}
-                    </div>
-                  </div>
-
-                  <div className={styles.userDropdownDivider} />
-
-                  <div className={styles.userDropdownList}>
-                    <Link
-                      href="/dashboard"
-                      className={`${styles.userDropdownItem} ${styles.userDropdownItemPrimary}`}
-                      onClick={() => setUserMenuOpen(false)}
-                      role="menuitem"
-                    >
-                      <span className={styles.userDropdownIcon}>
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <rect x="3" y="3" width="7" height="9" />
-                          <rect x="14" y="3" width="7" height="5" />
-                          <rect x="14" y="12" width="7" height="9" />
-                          <rect x="3" y="16" width="7" height="5" />
-                        </svg>
-                      </span>
-                      <div className={styles.userDropdownItemContent}>
-                        <span className={styles.userDropdownItemLabel}>Dashboard</span>
-                        <span className={styles.userDropdownItemDesc}>Courses, progress &amp; quick stats</span>
-                      </div>
-                    </Link>
-
-                    <Link
-                      href="/profile"
-                      className={styles.userDropdownItem}
-                      onClick={() => setUserMenuOpen(false)}
-                      role="menuitem"
-                    >
-                      <span className={styles.userDropdownIcon}>
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                          <circle cx="12" cy="7" r="4" />
-                        </svg>
-                      </span>
-                      <div className={styles.userDropdownItemContent}>
-                        <span className={styles.userDropdownItemLabel}>My Profile</span>
-                        <span className={styles.userDropdownItemDesc}>Class &amp; account settings</span>
-                      </div>
-                    </Link>
-
-                    <Link
-                      href="/favorites"
-                      className={styles.userDropdownItem}
-                      onClick={() => setUserMenuOpen(false)}
-                      role="menuitem"
-                    >
-                      <span className={styles.userDropdownIcon}>
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
-                        </svg>
-                      </span>
-                      <div className={styles.userDropdownItemContent}>
-                        <span className={styles.userDropdownItemLabel}>Saved Favourites</span>
-                        <span className={styles.userDropdownItemDesc}>Bookmarked notes &amp; papers</span>
-                      </div>
-                    </Link>
-                  </div>
-
-                  <div className={styles.userDropdownDivider} />
-
-                  <div className={styles.userDropdownFooter}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setUserMenuOpen(false);
-                        handleLogout();
-                      }}
-                      className={styles.userDropdownLogout}
-                      role="menuitem"
-                    >
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                        <polyline points="16 17 21 12 16 7" />
-                        <line x1="21" y1="12" x2="9" y2="12" />
-                      </svg>
-                      <span>Log Out</span>
-                    </button>
-                  </div>
-                </div>
-              )}
+              <ThemeToggle variant="monochrome" />
+              <button
+                type="button"
+                onClick={() => setMenuOpen(false)}
+                className={styles.drawerCloseBtn}
+                aria-label="Close navigation menu"
+                title="Close menu"
+              >
+                <X size={16} strokeWidth={1.65} aria-hidden="true" />
+              </button>
             </div>
-          ) : (
-            <>
-              <Link href="/login" className={styles.authBtnGhost}>Sign In</Link>
-              <Link href="/register" className={styles.authBtn}>Create Account</Link>
-            </>
-          )}
-          <button
-            onClick={openCart}
-            className={styles.cartIconBtn}
-            aria-label={`Open shopping cart (${itemCount} items)`}
-            title="Shopping Cart"
-          >
-            <ShoppingCart size={16} />
-            {itemCount > 0 && <span className={styles.cartBadge}>{itemCount}</span>}
-          </button>
-          <ThemeToggle variant="monochrome" />
-        </div>
+          </div>
 
-        {/* Mobile Actions: Search Icon + Cart Icon + Hamburger */}
-        <div className={styles.mobileActions}>
-          <button
-            type="button"
-            onClick={openSearch}
-            className={styles.mobileActionBtn}
-            aria-label="Search"
-            title="Search"
-          >
-            <Search size={18} />
-          </button>
-          <button
-            type="button"
-            onClick={openCart}
-            className={styles.mobileActionBtn}
-            aria-label={`Open shopping cart (${itemCount} items)`}
-            title="Shopping Cart"
-          >
-            <ShoppingCart size={18} />
-            {itemCount > 0 && <span className={styles.cartBadge}>{itemCount}</span>}
-          </button>
-          <button
-            type="button"
-            onClick={() => setMenuOpen(!menuOpen)}
-            className={styles.mobileMenuBtn}
-            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-            aria-expanded={menuOpen}
-          >
-            {menuOpen ? <X size={20} /> : <FaBars size={18} />}
-          </button>
-        </div>
-      </div>
-
-      {/* Mobile Drawer Backdrop */}
-      {menuOpen && (
-        <div
-          className={styles.drawerBackdrop}
-          onClick={() => setMenuOpen(false)}
-          aria-hidden="true"
-        />
-      )}
-
-      {/* Mobile Navigation Drawer */}
-      <div
-        className={`${styles.mobileDrawer} ${menuOpen ? styles.mobileDrawerOpen : ''}`}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Navigation Menu"
-        aria-hidden={!menuOpen}
-      >
-        {/* Region 1: Drawer Header */}
-        <div className={styles.drawerHeader}>
-          <Link
-            href="/?noredirect=true"
-            className={styles.drawerLogoLink}
-            onClick={() => setMenuOpen(false)}
-          >
-            <Image
-              src={siteLogo || '/logo.png'}
-              alt="Bounce Back Academy"
-              width={28}
-              height={28}
-              className={styles.logoImg}
-            />
-            <span className={styles.drawerLogoText}>Bounce Back Academy</span>
-          </Link>
-
-          <div className={styles.drawerHeaderActions}>
+          {/* Region 2: Scrollable Drawer Body */}
+          <div className={styles.drawerBody}>
             <button
               type="button"
               onClick={() => {
                 setMenuOpen(false);
                 openSearch();
               }}
-              className={styles.drawerActionBtn}
-              aria-label="Search"
-              title="Search"
+              className={styles.drawerSearchBox}
             >
-              <Search size={17} />
+              <Search size={15} strokeWidth={1.65} className={styles.drawerSearchIcon} aria-hidden="true" />
+              <span className={styles.drawerSearchPlaceholder}>Search notes, papers, courses</span>
+              <ChevronRight size={14} strokeWidth={1.65} className={styles.drawerSearchTrailing} aria-hidden="true" />
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMenuOpen(false);
-                openCart();
-              }}
-              className={styles.drawerActionBtn}
-              aria-label={`Open shopping cart (${itemCount} items)`}
-              title="Shopping Cart"
-            >
-              <ShoppingCart size={17} />
-              {itemCount > 0 && <span className={styles.drawerCartBadge}>{itemCount}</span>}
-            </button>
-            <ThemeToggle variant="monochrome" />
-            <button
-              type="button"
-              onClick={() => setMenuOpen(false)}
-              className={styles.drawerCloseBtn}
-              aria-label="Close navigation menu"
-              title="Close menu"
-            >
-              <X size={18} />
-            </button>
-          </div>
-        </div>
 
-        {/* Region 2: Scrollable Drawer Body */}
-        <div className={styles.drawerBody}>
-          {/* Quick Search Trigger Bar */}
-          <button
-            type="button"
-            onClick={() => {
-              setMenuOpen(false);
-              openSearch();
-            }}
-            className={styles.drawerSearchBox}
-          >
-            <Search size={15} className={styles.drawerSearchIcon} />
-            <span className={styles.drawerSearchPlaceholder}>Search notes, papers, courses...</span>
-            <kbd className={styles.drawerSearchKbd}>⌘K</kbd>
-          </button>
+            <div className={styles.drawerGroup}>
+              <div className={styles.drawerGroupHeader}>
+                <span className={styles.drawerGroupLabel}>Learning</span>
+              </div>
+              <div className={styles.drawerNavList}>
+                <Link
+                  href="/courses"
+                  onClick={() => setMenuOpen(false)}
+                  className={`${styles.drawerNavItem} ${isActive('/courses') ? styles.drawerNavItemActive : ''}`}
+                >
+                  <span className={styles.drawerNavIcon}><Compass size={16} strokeWidth={1.65} aria-hidden="true" /></span>
+                  <span className={styles.drawerNavTitle}>Courses</span>
+                </Link>
 
-          {/* Group A: LEARNING */}
-          <div className={styles.drawerGroup}>
-            <div className={styles.drawerGroupHeader}>
-              <span className={styles.drawerGroupLabel}>LEARNING</span>
+                <div className={styles.drawerExpandableGroup}>
+                  <div className={styles.drawerExpandableRow}>
+                    <Link
+                      href="/library"
+                      onClick={() => setMenuOpen(false)}
+                      className={`${styles.drawerNavItem} ${styles.drawerNavMainItem} ${isActive('/library') ? styles.drawerNavItemActive : ''}`}
+                    >
+                      <span className={styles.drawerNavIcon}><BookOpen size={16} strokeWidth={1.65} aria-hidden="true" /></span>
+                      <span className={styles.drawerNavTitle}>Study Library</span>
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setLibraryExpanded(!libraryExpanded)}
+                      className={styles.drawerSubmenuToggle}
+                      aria-label={libraryExpanded ? 'Collapse study resources' : 'Expand study resources'}
+                      aria-expanded={libraryExpanded}
+                    >
+                      <ChevronDown
+                        size={15}
+                        strokeWidth={1.65}
+                        className={`${styles.drawerChevron} ${libraryExpanded ? styles.drawerChevronRotated : ''}`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </div>
+
+                  <AnimatePresence initial={false}>
+                    {libraryExpanded && (
+                      <motion.div
+                        key="drawer-library-submenu"
+                        className={styles.drawerSubmenuWrap}
+                        initial={prefersReducedMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                        animate={prefersReducedMotion ? { opacity: 1 } : { height: 'auto', opacity: 1 }}
+                        exit={prefersReducedMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                        transition={{ duration: prefersReducedMotion ? 0.01 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+                      >
+                        <div className={styles.drawerSubmenu}>
+                          <Link
+                            href="/notes"
+                            onClick={() => setMenuOpen(false)}
+                            className={`${styles.drawerSubItem} ${isActive('/notes') ? styles.drawerSubItemActive : ''}`}
+                          >
+                            <span className={styles.drawerSubIcon}><FileText size={15} strokeWidth={1.65} aria-hidden="true" /></span>
+                            <span className={styles.drawerSubTitle}>Study Notes</span>
+                          </Link>
+                          <Link
+                            href="/papers"
+                            onClick={() => setMenuOpen(false)}
+                            className={`${styles.drawerSubItem} ${isActive('/papers') ? styles.drawerSubItemActive : ''}`}
+                          >
+                            <span className={styles.drawerSubIcon}><HelpCircle size={15} strokeWidth={1.65} aria-hidden="true" /></span>
+                            <span className={styles.drawerSubTitle}>Question Papers</span>
+                          </Link>
+                          <Link
+                            href="/videos"
+                            onClick={() => setMenuOpen(false)}
+                            className={`${styles.drawerSubItem} ${isActive('/videos') ? styles.drawerSubItemActive : ''}`}
+                          >
+                            <span className={styles.drawerSubIcon}><Video size={15} strokeWidth={1.65} aria-hidden="true" /></span>
+                            <span className={styles.drawerSubTitle}>Video Lectures</span>
+                          </Link>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              </div>
             </div>
-            <div className={styles.drawerNavList}>
-              <Link
-                href="/courses"
-                onClick={() => setMenuOpen(false)}
-                className={`${styles.drawerNavItem} ${isActive('/courses') ? styles.drawerNavItemActive : ''}`}
-              >
-                <span className={styles.drawerNavIcon}><Compass size={18} /></span>
-                <span className={styles.drawerNavTitle}>Courses</span>
-              </Link>
 
-              {/* Study Library & Contextual Resources */}
-              <div className={styles.drawerExpandableGroup}>
-                <div className={styles.drawerExpandableRow}>
+            <div className={styles.drawerDivider} />
+
+            <div className={styles.drawerGroup}>
+              <div className={styles.drawerGroupHeader}>
+                <span className={styles.drawerGroupLabel}>Campus</span>
+              </div>
+              <div className={styles.drawerNavList}>
+                <Link
+                  href="/ai-tutor"
+                  onClick={() => setMenuOpen(false)}
+                  className={`${styles.drawerNavItem} ${isActive('/ask') || isActive('/ai-tutor') ? styles.drawerNavItemActive : ''}`}
+                >
+                  <span className={styles.drawerNavIcon}><Bot size={16} strokeWidth={1.65} aria-hidden="true" /></span>
+                  <span className={styles.drawerNavTitle}>AI Tutor</span>
+                </Link>
+
+                <Link
+                  href="/announcements"
+                  onClick={() => setMenuOpen(false)}
+                  className={`${styles.drawerNavItem} ${isActive('/announcements') ? styles.drawerNavItemActive : ''}`}
+                >
+                  <span className={styles.drawerNavIcon}><Bell size={16} strokeWidth={1.65} aria-hidden="true" /></span>
+                  <span className={styles.drawerNavTitle}>Announcements</span>
+                  {hasNewAnnouncement && <span className={styles.drawerDot} aria-hidden="true" />}
+                </Link>
+
+                <Link
+                  href="/quiz"
+                  onClick={() => setMenuOpen(false)}
+                  className={`${styles.drawerNavItem} ${isActive('/quiz') ? styles.drawerNavItemActive : ''}`}
+                >
+                  <span className={styles.drawerNavIcon}><CheckSquare size={16} strokeWidth={1.65} aria-hidden="true" /></span>
+                  <span className={styles.drawerNavTitle}>Quiz &amp; Tests</span>
+                </Link>
+
+                <Link
+                  href="/forum"
+                  onClick={() => setMenuOpen(false)}
+                  className={`${styles.drawerNavItem} ${isActive('/forum') ? styles.drawerNavItemActive : ''}`}
+                >
+                  <span className={styles.drawerNavIcon}><MessageSquare size={16} strokeWidth={1.65} aria-hidden="true" /></span>
+                  <span className={styles.drawerNavTitle}>Discussion Forum</span>
+                </Link>
+
+                <Link
+                  href="/favorites"
+                  onClick={() => setMenuOpen(false)}
+                  className={`${styles.drawerNavItem} ${isActive('/favorites') ? styles.drawerNavItemActive : ''}`}
+                >
+                  <span className={styles.drawerNavIcon}><Bookmark size={16} strokeWidth={1.65} aria-hidden="true" /></span>
+                  <span className={styles.drawerNavTitle}>Saved Favourites</span>
+                </Link>
+
+                <Link
+                  href="/reviews"
+                  onClick={() => setMenuOpen(false)}
+                  className={`${styles.drawerNavItem} ${isActive('/reviews') ? styles.drawerNavItemActive : ''}`}
+                >
+                  <span className={styles.drawerNavIcon}><Star size={16} strokeWidth={1.65} aria-hidden="true" /></span>
+                  <span className={styles.drawerNavTitle}>Student Reviews</span>
+                </Link>
+
+                <Link
+                  href="/premium"
+                  onClick={() => setMenuOpen(false)}
+                  className={`${styles.drawerNavItem} ${isActive('/premium') ? styles.drawerNavItemActive : ''}`}
+                >
+                  <span className={styles.drawerNavIcon}><Layers size={16} strokeWidth={1.65} aria-hidden="true" /></span>
+                  <span className={styles.drawerNavTitle}>Premium Store</span>
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          {/* Region 3: Compact Account Footer */}
+          <div className={styles.drawerFooter}>
+            {auth.authenticated ? (
+              <div className={styles.drawerAccountCard}>
+                <div className={styles.drawerAccountHeader}>
+                  <div className={styles.drawerAccountAvatar}>
+                    {auth.image?.trim() && !avatarError ? (
+                      <Image src={auth.image.trim()} alt="" width={34} height={34} className={styles.drawerAccountAvatarImg} />
+                    ) : (
+                      <UserCircle2 size={22} strokeWidth={1.5} className={styles.avatarPlaceholder} aria-hidden="true" />
+                    )}
+                  </div>
+                  <div className={styles.drawerAccountInfo}>
+                    <span className={styles.drawerAccountName}>{auth.name || 'Student'}</span>
+                    {auth.email && <span className={styles.drawerAccountEmail}>{auth.email}</span>}
+                  </div>
+                </div>
+
+                <div className={styles.drawerAccountGrid}>
                   <Link
-                    href="/library"
+                    href="/dashboard"
                     onClick={() => setMenuOpen(false)}
-                    className={`${styles.drawerNavItem} ${styles.drawerNavMainItem} ${isActive('/library') ? styles.drawerNavItemActive : ''}`}
+                    className={`${styles.drawerAccountBtn} ${isActive('/dashboard') ? styles.drawerAccountBtnActive : ''}`}
                   >
-                    <span className={styles.drawerNavIcon}><BookOpen size={18} /></span>
-                    <span className={styles.drawerNavTitle}>Study Library</span>
+                    <LayoutDashboard size={14} strokeWidth={1.65} aria-hidden="true" />
+                    <span>Dashboard</span>
+                  </Link>
+                  <Link
+                    href="/profile"
+                    onClick={() => setMenuOpen(false)}
+                    className={`${styles.drawerAccountBtn} ${isActive('/profile') ? styles.drawerAccountBtnActive : ''}`}
+                  >
+                    <User size={14} strokeWidth={1.65} aria-hidden="true" />
+                    <span>Profile</span>
+                  </Link>
+                  <Link
+                    href="/contact"
+                    onClick={() => setMenuOpen(false)}
+                    className={`${styles.drawerAccountBtn} ${isActive('/contact') ? styles.drawerAccountBtnActive : ''}`}
+                  >
+                    <HelpCircle size={14} strokeWidth={1.65} aria-hidden="true" />
+                    <span>Support</span>
                   </Link>
                   <button
                     type="button"
-                    onClick={() => setLibraryExpanded(!libraryExpanded)}
-                    className={styles.drawerSubmenuToggle}
-                    aria-label={libraryExpanded ? 'Collapse study resources' : 'Expand study resources'}
-                    aria-expanded={libraryExpanded}
+                    onClick={handleLogout}
+                    className={styles.drawerLogoutBtn}
                   >
-                    <ChevronDown
-                      size={15}
-                      className={`${styles.drawerChevron} ${libraryExpanded ? styles.drawerChevronRotated : ''}`}
-                    />
+                    <LogOut size={14} strokeWidth={1.65} aria-hidden="true" />
+                    <span>Sign Out</span>
                   </button>
                 </div>
-
-                {libraryExpanded && (
-                  <div className={styles.drawerSubmenu}>
-                    <Link
-                      href="/notes"
-                      onClick={() => setMenuOpen(false)}
-                      className={`${styles.drawerSubItem} ${isActive('/notes') ? styles.drawerSubItemActive : ''}`}
-                    >
-                      <span className={styles.drawerSubIcon}><FileText size={15} /></span>
-                      <span className={styles.drawerSubTitle}>Study Notes</span>
-                    </Link>
-                    <Link
-                      href="/papers"
-                      onClick={() => setMenuOpen(false)}
-                      className={`${styles.drawerSubItem} ${isActive('/papers') ? styles.drawerSubItemActive : ''}`}
-                    >
-                      <span className={styles.drawerSubIcon}><HelpCircle size={15} /></span>
-                      <span className={styles.drawerSubTitle}>Question Papers</span>
-                    </Link>
-                    <Link
-                      href="/videos"
-                      onClick={() => setMenuOpen(false)}
-                      className={`${styles.drawerSubItem} ${isActive('/videos') ? styles.drawerSubItemActive : ''}`}
-                    >
-                      <span className={styles.drawerSubIcon}><Video size={15} /></span>
-                      <span className={styles.drawerSubTitle}>Video Lectures</span>
-                    </Link>
-                  </div>
-                )}
               </div>
-            </div>
-          </div>
-
-          <div className={styles.drawerDivider} />
-
-          {/* Group B: CAMPUS */}
-          <div className={styles.drawerGroup}>
-            <div className={styles.drawerGroupHeader}>
-              <span className={styles.drawerGroupLabel}>CAMPUS</span>
-            </div>
-            <div className={styles.drawerNavList}>
-              <Link
-                href="/ai-tutor"
-                onClick={() => setMenuOpen(false)}
-                className={`${styles.drawerNavItem} ${isActive('/ask') || isActive('/ai-tutor') ? styles.drawerNavItemActive : ''}`}
-              >
-                <span className={styles.drawerNavIcon}><Bot size={18} /></span>
-                <span className={styles.drawerNavTitle}>AI Tutor</span>
-                <span className={styles.drawerPillBadge}>Free</span>
-              </Link>
-
-              <Link
-                href="/announcements"
-                onClick={() => setMenuOpen(false)}
-                className={`${styles.drawerNavItem} ${isActive('/announcements') ? styles.drawerNavItemActive : ''}`}
-              >
-                <span className={styles.drawerNavIcon}><Bell size={18} /></span>
-                <span className={styles.drawerNavTitle}>Announcements</span>
-                {hasNewAnnouncement && <span className={styles.drawerDot} aria-hidden="true" />}
-              </Link>
-
-              <Link
-                href="/quiz"
-                onClick={() => setMenuOpen(false)}
-                className={`${styles.drawerNavItem} ${isActive('/quiz') ? styles.drawerNavItemActive : ''}`}
-              >
-                <span className={styles.drawerNavIcon}><CheckSquare size={18} /></span>
-                <span className={styles.drawerNavTitle}>Quiz &amp; Tests</span>
-              </Link>
-
-              <Link
-                href="/forum"
-                onClick={() => setMenuOpen(false)}
-                className={`${styles.drawerNavItem} ${isActive('/forum') ? styles.drawerNavItemActive : ''}`}
-              >
-                <span className={styles.drawerNavIcon}><MessageSquare size={18} /></span>
-                <span className={styles.drawerNavTitle}>Discussion Forum</span>
-              </Link>
-
-              <Link
-                href="/favorites"
-                onClick={() => setMenuOpen(false)}
-                className={`${styles.drawerNavItem} ${isActive('/favorites') ? styles.drawerNavItemActive : ''}`}
-              >
-                <span className={styles.drawerNavIcon}><Bookmark size={18} /></span>
-                <span className={styles.drawerNavTitle}>Saved Favourites</span>
-              </Link>
-
-              <Link
-                href="/reviews"
-                onClick={() => setMenuOpen(false)}
-                className={`${styles.drawerNavItem} ${isActive('/reviews') ? styles.drawerNavItemActive : ''}`}
-              >
-                <span className={styles.drawerNavIcon}><Star size={18} /></span>
-                <span className={styles.drawerNavTitle}>Student Reviews</span>
-              </Link>
-
-              <Link
-                href="/premium"
-                onClick={() => setMenuOpen(false)}
-                className={`${styles.drawerNavItem} ${isActive('/premium') ? styles.drawerNavItemActive : ''}`}
-              >
-                <span className={styles.drawerNavIcon}><Sparkles size={18} /></span>
-                <span className={styles.drawerNavTitle}>Premium Store</span>
-                <span className={styles.drawerPillBadgeAccent}>New</span>
-              </Link>
-            </div>
-          </div>
-        </div>
-
-        {/* Region 3: Compact Account Footer */}
-        <div className={styles.drawerFooter}>
-          {auth.authenticated ? (
-            <div className={styles.drawerAccountCard}>
-              <div className={styles.drawerAccountHeader}>
-                <div className={styles.drawerAccountAvatar}>
-                  {auth.image?.trim() ? (
-                    <Image src={auth.image.trim()} alt="" width={34} height={34} className={styles.drawerAccountAvatarImg} />
-                  ) : (
-                    <FaUserCircle className={styles.avatarPlaceholder} style={{ fontSize: '2rem' }} />
-                  )}
+            ) : (
+              <div className={styles.drawerGuestCard}>
+                <div className={styles.drawerGuestActions}>
+                  <Link
+                    href="/login"
+                    onClick={() => setMenuOpen(false)}
+                    className={styles.drawerGuestLoginBtn}
+                  >
+                    Sign In
+                  </Link>
+                  <Link
+                    href="/register"
+                    onClick={() => setMenuOpen(false)}
+                    className={styles.drawerGuestRegisterBtn}
+                  >
+                    Create Account
+                  </Link>
                 </div>
-                <div className={styles.drawerAccountInfo}>
-                  <span className={styles.drawerAccountName}>{auth.name || 'Student'}</span>
-                  {auth.email && <span className={styles.drawerAccountEmail}>{auth.email}</span>}
+                <div className={styles.drawerGuestFooter}>
+                  <Link
+                    href="/contact"
+                    onClick={() => setMenuOpen(false)}
+                    className={styles.drawerSupportLink}
+                  >
+                    <HelpCircle size={14} strokeWidth={1.65} aria-hidden="true" />
+                    <span>Contact Support</span>
+                  </Link>
+                  <Link
+                    href="/feedback"
+                    onClick={() => setMenuOpen(false)}
+                    className={styles.drawerSupportLink}
+                  >
+                    <span>Send Feedback</span>
+                  </Link>
                 </div>
               </div>
-
-              <div className={styles.drawerAccountGrid}>
-                <Link
-                  href="/dashboard"
-                  onClick={() => setMenuOpen(false)}
-                  className={`${styles.drawerAccountBtn} ${isActive('/dashboard') ? styles.drawerAccountBtnActive : ''}`}
-                >
-                  <LayoutDashboard size={14} />
-                  <span>Dashboard</span>
-                </Link>
-                <Link
-                  href="/profile"
-                  onClick={() => setMenuOpen(false)}
-                  className={`${styles.drawerAccountBtn} ${isActive('/profile') ? styles.drawerAccountBtnActive : ''}`}
-                >
-                  <User size={14} />
-                  <span>Profile</span>
-                </Link>
-                <Link
-                  href="/contact"
-                  onClick={() => setMenuOpen(false)}
-                  className={`${styles.drawerAccountBtn} ${isActive('/contact') ? styles.drawerAccountBtnActive : ''}`}
-                >
-                  <HelpCircle size={14} />
-                  <span>Support</span>
-                </Link>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className={styles.drawerLogoutBtn}
-                >
-                  <LogOut size={14} />
-                  <span>Logout</span>
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className={styles.drawerGuestCard}>
-              <div className={styles.drawerGuestActions}>
-                <Link
-                  href="/login"
-                  onClick={() => setMenuOpen(false)}
-                  className={styles.drawerGuestLoginBtn}
-                >
-                  Sign In
-                </Link>
-                <Link
-                  href="/register"
-                  onClick={() => setMenuOpen(false)}
-                  className={styles.drawerGuestRegisterBtn}
-                >
-                  Create Account
-                </Link>
-              </div>
-              <div className={styles.drawerGuestFooter}>
-                <Link
-                  href="/contact"
-                  onClick={() => setMenuOpen(false)}
-                  className={styles.drawerSupportLink}
-                >
-                  <HelpCircle size={14} />
-                  <span>Contact Support</span>
-                </Link>
-              </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
-      </div>
-    </header>
-    <div className={styles.headerSpacer} aria-hidden="true" />
-    <UniversalSearchModal isOpen={searchOpen} onClose={closeSearch} />
-  </>
+      </header>
+      <div className={styles.headerSpacer} aria-hidden="true" />
+      <UniversalSearchModal isOpen={searchOpen} onClose={closeSearch} />
+    </MotionConfig>
   );
 }

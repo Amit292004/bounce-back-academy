@@ -217,24 +217,19 @@ export default function DashboardClient() {
 
   return (
     <div className={styles.container}>
-      {/* ── Page Header ── */}
+      {/* Page Header */}
       <div className={styles.header}>
-        <div className={styles.eyebrow}>
-          <span className={styles.eyebrowDot} />
-          <span>Student Learning Workspace</span>
-        </div>
-
         <div className={styles.headerRow}>
           <div>
             <h1 className={styles.title}>
               {student?.authenticated
-                ? `Welcome back, ${student.name?.split(' ')[0] || 'Learner'}!`
-                : 'Welcome to your Learning Space!'}
+                ? `Study Overview · ${student.name?.split(' ')[0] || 'Student'}`
+                : 'Study Overview'}
             </h1>
             <p className={styles.subtitle} suppressHydrationWarning>
               {student?.authenticated
-                ? `Enrolled in ${displayClassName}. Track syllabus progress, explore verified notes, and practice past papers.`
-                : 'Sign in to sync your study notes, save lecture favorites, and track quiz progress.'}
+                ? `Enrolled in ${displayClassName}. Track syllabus progress, review notes, and practise past papers.`
+                : 'Sign in to sync your study notes, save bookmarks, and track quiz progress.'}
             </p>
           </div>
 
@@ -341,14 +336,14 @@ export default function DashboardClient() {
               <div className={styles.resumeBody}>
                 <div className={styles.resumeEyebrowRow}>
                   <span className={styles.resumeEyebrow}>
-                    <Clock size={11} /> Resume {lastActivity.type === 'AI_TUTOR' ? 'AI Doubt Session' : lastActivity.type.toLowerCase()}
+                    <Clock size={11} aria-hidden="true" /> Resume {lastActivity.type === 'AI_TUTOR' ? 'AI Doubt Session' : lastActivity.type.toLowerCase()}
                   </span>
                   {lastActivity.subtitle && <span className={styles.resumeMeta}>{lastActivity.subtitle}</span>}
                 </div>
                 <div className={styles.resumeTitle}>{lastActivity.title}</div>
               </div>
               <span className={styles.resumeAction}>
-                Resume <ArrowRight size={14} />
+                Resume <ArrowRight size={14} aria-hidden="true" />
               </span>
             </Link>
           ) : (
@@ -357,27 +352,27 @@ export default function DashboardClient() {
               className={styles.resumeCard}
             >
               <div className={styles.resumeIconBox}>
-                <Sparkles size={18} />
+                <Sparkles size={18} aria-hidden="true" />
               </div>
               <div className={styles.resumeBody}>
                 <div className={styles.resumeEyebrowRow}>
-                  <span className={styles.resumeEyebrow}>Recommended Next Step</span>
+                  <span className={styles.resumeEyebrow}>Next study focus</span>
                 </div>
                 <div className={styles.resumeTitle}>
                   {selectedClass
-                    ? `Start ${displayClassName} chapters, video lectures & past papers`
-                    : 'Choose your class or search notes, papers & video lectures'}
+                    ? `Start ${displayClassName} chapters, video lectures, and past papers`
+                    : 'Choose your class or search notes, papers, and video lectures'}
                 </div>
               </div>
               <span className={styles.resumeAction}>
-                Start Learning <ArrowRight size={14} />
+                Open Track <ArrowRight size={14} aria-hidden="true" />
               </span>
             </Link>
           )}
         </section>
       )}
 
-      {/* ── Quick Stats & Curriculum Jumps ── */}
+      {/* Quick Stats & Curriculum Jumps */}
       <div className={styles.statsRow}>
         <Link
           href={selectedClass ? `/class/${encodeURIComponent(selectedClass)}` : '/#class-finder'}
@@ -385,65 +380,65 @@ export default function DashboardClient() {
         >
           <div className={styles.statTop}>
             <div className={styles.statIcon}>
-              <GraduationCap size={18} />
+              <GraduationCap size={18} aria-hidden="true" />
             </div>
-            <span className={styles.statBadge}>Curriculum</span>
+            <span className={styles.statBadge}>Track</span>
           </div>
           <div className={styles.statValue} suppressHydrationWarning>{displayClassName}</div>
           <div className={styles.statLabel}>Active Class Hub</div>
           <div className={styles.statAction}>
             <span>Open Hub</span>
-            <ArrowRight size={12} />
+            <ArrowRight size={12} aria-hidden="true" />
           </div>
         </Link>
 
         <Link href="/notes" className={styles.statCard}>
           <div className={styles.statTop}>
             <div className={styles.statIcon}>
-              <FileText size={18} />
+              <FileText size={18} aria-hidden="true" />
             </div>
-            <span className={styles.statBadge}>Verified</span>
+            <span className={styles.statBadge}>Syllabus</span>
           </div>
           <div className={styles.statValue}>Study Notes</div>
           <div className={styles.statLabel}>Chapter Summaries</div>
           <div className={styles.statAction}>
             <span>Browse Notes</span>
-            <ArrowRight size={12} />
+            <ArrowRight size={12} aria-hidden="true" />
           </div>
         </Link>
 
         <Link href="/papers" className={styles.statCard}>
           <div className={styles.statTop}>
             <div className={styles.statIcon}>
-              <BookOpen size={18} />
+              <BookOpen size={18} aria-hidden="true" />
             </div>
             <span className={styles.statBadge}>Archive</span>
           </div>
           <div className={styles.statValue}>Past Papers</div>
-          <div className={styles.statLabel}>2016 – Present</div>
+          <div className={styles.statLabel}>2016 to Present</div>
           <div className={styles.statAction}>
             <span>View Papers</span>
-            <ArrowRight size={12} />
+            <ArrowRight size={12} aria-hidden="true" />
           </div>
         </Link>
 
         <Link href="/favorites" className={styles.statCard}>
           <div className={styles.statTop}>
             <div className={styles.statIcon}>
-              <Heart size={18} />
+              <Heart size={18} aria-hidden="true" />
             </div>
-            <span className={styles.statBadge}>Bookmarks</span>
+            <span className={styles.statBadge}>Saved</span>
           </div>
           <div className={styles.statValue}>{favoritesCount}</div>
           <div className={styles.statLabel}>Saved Favourites</div>
           <div className={styles.statAction}>
             <span>View Saved</span>
-            <ArrowRight size={12} />
+            <ArrowRight size={12} aria-hidden="true" />
           </div>
         </Link>
       </div>
 
-      {/* ── Main Two Column Grid ── */}
+      {/* Main Two Column Grid */}
       <div className={styles.gridTwoCol}>
         {/* Left Column: Learning Hubs & AI Doubt Solver */}
         <div>
@@ -451,15 +446,15 @@ export default function DashboardClient() {
           <div className={styles.aiBox}>
             <div className={styles.aiHeader}>
               <div className={styles.aiIcon}>
-                <Bot size={18} />
+                <Bot size={18} aria-hidden="true" />
               </div>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <h3 className={styles.aiTitle}>Bounce Back AI Doubt Solver</h3>
-                  <span className={styles.aiBadge}>Free 24/7</span>
+                  <span className={styles.aiBadge}>24/7</span>
                 </div>
                 <p className={styles.aiDesc}>
-                  Ask any physics derivation, chemistry equation, or maths problem for instant explanations.
+                  Ask any physics derivation, chemistry equation, or maths problem for stepwise explanations.
                 </p>
               </div>
             </div>
@@ -574,8 +569,8 @@ export default function DashboardClient() {
                 <Trophy size={16} />
                 <h2 className={styles.sideWidgetTitle}>Quiz Performance</h2>
               </div>
-              <Link href="/quiz" className={styles.sideWidgetLink}>
-                Practice Arena &rarr;
+              <Link href="/quiz" className={styles.sideWidgetLink} style={{ whiteSpace: 'nowrap' }}>
+                Practice Arena
               </Link>
             </div>
 
@@ -620,8 +615,8 @@ export default function DashboardClient() {
                 <RotateCcw size={16} style={{ color: 'var(--brand-orange-text)' }} />
                 <h2 className={styles.sideWidgetTitle}>Mistake Notebook</h2>
               </div>
-              <Link href="/quiz?mode=mistakes" className={styles.sideWidgetLink}>
-                Review All ({mistakes.length}) &rarr;
+              <Link href="/quiz?mode=mistakes" className={styles.sideWidgetLink} style={{ whiteSpace: 'nowrap' }}>
+                Review All ({mistakes.length})
               </Link>
             </div>
 

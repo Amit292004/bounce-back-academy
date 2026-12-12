@@ -3,6 +3,7 @@
 import { useState, useEffect, Suspense, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { AlertCircle, ArrowRight, CheckCircle2 } from 'lucide-react';
 import AuthLayout from '@/components/auth/AuthLayout';
 import styles from '@/components/auth/Auth.module.css';
 
@@ -37,47 +38,9 @@ function VerifyEmailForm() {
     return () => clearInterval(timer);
   }, [resendCooldown]);
 
-  const handleChange = (value: string, index: number) => {
-    if (value.length > 1) {
-      handlePaste(value);
-      return;
-    }
-
-    if (!/^\d*$/.test(value)) return;
-
-    const newOtp = [...otp];
-    newOtp[index] = value;
-    setOtp(newOtp);
-
-    if (value && index < 5) {
-      inputRefs.current[index + 1]?.focus();
-    }
-  };
-
-  const handlePaste = (pastedText: string) => {
-    const digits = pastedText.replace(/\D/g, '').slice(0, 6).split('');
-    if (digits.length === 0) return;
-
-    const newOtp = [...otp];
-    digits.forEach((d, i) => {
-      if (i < 6) newOtp[i] = d;
-    });
-    setOtp(newOtp);
-
-    const nextIndex = Math.min(digits.length, 5);
-    inputRefs.current[nextIndex]?.focus();
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, index: number) => {
-    if (e.key === 'Backspace' && !otp[index] && index > 0) {
-      inputRefs.current[index - 1]?.focus();
-    }
-  };
-
-  const handleSubmit = async (e?: React.FormEvent) => {
-    e?.preventDefault();
-    const otpString = otp.join('').trim();
-    if (otpString.length < 6) return;
+  const submitOtp = async (otpString: string) => {
+    const cleaned = otpString.trim();
+    if (cleaned.length < 6 || loading) return;
 
     setLoading(true);
     setError('');
@@ -87,7 +50,7 @@ function VerifyEmailForm() {
       const res = await fetch('/api/student/verify-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, otp: otpString }),
+        body: JSON.stringify({ email, otp: cleaned }),
       });
 
       const data = await res.json();
@@ -106,11 +69,57 @@ function VerifyEmailForm() {
     }
   };
 
-  useEffect(() => {
-    if (otp.join('').length === 6) {
-      handleSubmit();
+  const handleChange = (value: string, index: number) => {
+    if (value.length > 1) {
+      handlePaste(value);
+      return;
     }
-  }, [otp]);
+
+    if (!/^\d*$/.test(value)) return;
+
+    const newOtp = [...otp];
+    newOtp[index] = value;
+    setOtp(newOtp);
+
+    if (value && index < 5) {
+      inputRefs.current[index + 1]?.focus();
+    }
+
+    const combined = newOtp.join('');
+    if (combined.length === 6) {
+      void submitOtp(combined);
+    }
+  };
+
+  const handlePaste = (pastedText: string) => {
+    const digits = pastedText.replace(/\D/g, '').slice(0, 6).split('');
+    if (digits.length === 0) return;
+
+    const newOtp = [...otp];
+    digits.forEach((d, i) => {
+      if (i < 6) newOtp[i] = d;
+    });
+    setOtp(newOtp);
+
+    const nextIndex = Math.min(digits.length, 5);
+    inputRefs.current[nextIndex]?.focus();
+
+    const combined = newOtp.join('');
+    if (combined.length === 6) {
+      void submitOtp(combined);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, index: number) => {
+    if (e.key === 'Backspace' && !otp[index] && index > 0) {
+      inputRefs.current[index - 1]?.focus();
+    }
+  };
+
+  const handleSubmit = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    await submitOtp(otp.join(''));
+  };
 
   const handleResend = async () => {
     if (resendCooldown > 0 || resending || !email) return;
@@ -143,11 +152,12 @@ function VerifyEmailForm() {
   if (success) {
     return (
       <div style={{ textAlign: 'left', padding: '0.5rem 0' }}>
-        <h3 style={{ fontSize: '1.25rem', fontWeight: 650, marginBottom: '0.5rem', color: 'inherit' }}>
-          Email Verified Successfully
-        </h3>
+        <div className={styles.alertSuccess} style={{ marginBottom: '1rem' }}>
+          <CheckCircle2 size={16} className={styles.alertIcon} aria-hidden="true" />
+          <span>Email Verified Successfully</span>
+        </div>
         <p style={{ color: 'var(--secondary)', fontSize: '0.9375rem', lineHeight: 1.5 }}>
-          Your account is confirmed. Redirecting to your student dashboard...
+          Your account is confirmed. Redirecting to your student dashboard…
         </p>
       </div>
     );
@@ -167,6 +177,7 @@ function VerifyEmailForm() {
       {/* Info Notice */}
       {infoMessage && (
         <div className={styles.alertSuccess}>
+          <CheckCircle2 size={16} className={styles.alertIcon} aria-hidden="true" />
           <span>{infoMessage}</span>
         </div>
       )}
@@ -174,6 +185,7 @@ function VerifyEmailForm() {
       {/* Error Notice */}
       {error && (
         <div className={styles.alertError} role="alert">
+          <AlertCircle size={16} className={styles.alertIcon} aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
@@ -216,10 +228,13 @@ function VerifyEmailForm() {
         {loading ? (
           <>
             <span className={styles.spinner} />
-            <span>Verifying code...</span>
+            <span>Verifying code…</span>
           </>
         ) : (
-          <span>Verify Email</span>
+          <>
+            <span>Verify Email</span>
+            <ArrowRight size={16} className={styles.submitArrow} aria-hidden="true" />
+          </>
         )}
       </button>
 
@@ -239,7 +254,7 @@ function VerifyEmailForm() {
             textDecoration: 'underline',
           }}
         >
-          {resending ? 'Sending...' : resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend code'}
+          {resending ? 'Sending…' : resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend code'}
         </button>
       </div>
 
@@ -257,7 +272,7 @@ export default function VerifyEmailPage() {
     <Suspense
       fallback={
         <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div style={{ color: 'var(--secondary)' }}>Loading...</div>
+          <div style={{ color: 'var(--secondary)' }}>Loading…</div>
         </div>
       }
     >

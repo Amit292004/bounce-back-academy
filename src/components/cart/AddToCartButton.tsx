@@ -48,8 +48,14 @@ export default function AddToCartButton({
   const getVariantClass = () => {
     if (variant === 'compact') return styles.variantCompact;
     if (variant === 'large') return styles.variantLarge;
-    if (variant === 'secondary') return styles.variantSecondary;
-    return styles.variantPrimary;
+    if (variant === 'secondary') return `${styles.variantDefault} ${styles.variantSecondary}`;
+    return styles.variantDefault;
+  };
+
+  const getSizeClass = () => {
+    if (variant === 'compact') return styles.variantCompact;
+    if (variant === 'large') return styles.variantLarge;
+    return styles.variantDefault;
   };
 
   return (
@@ -57,27 +63,27 @@ export default function AddToCartButton({
       {enrolled ? (
         <Link
           href={`/premium/${course.id}`}
-          className={`${styles.cartBtn} ${styles.btnEnrolled} ${getVariantClass()}`}
+          className={`${styles.cartBtn} ${styles.btnEnrolled} ${getSizeClass()}`}
         >
-          <BookOpen size={16} />
+          <BookOpen size={15} aria-hidden="true" />
           <span>Go to Course</span>
         </Link>
       ) : inCart ? (
         <button
           type="button"
           onClick={handleClick}
-          className={`${styles.cartBtn} ${styles.btnInCart} ${getVariantClass()}`}
+          className={`${styles.cartBtn} ${styles.btnInCart} ${getSizeClass()}`}
           aria-label={`View ${course.title} in cart`}
         >
-          <Check size={16} />
+          <Check size={15} aria-hidden="true" />
           <span>View Cart</span>
         </button>
       ) : isFree ? (
         <Link
           href={`/premium/${course.id}`}
-          className={`${styles.cartBtn} ${styles.variantPrimary} ${getVariantClass()}`}
+          className={`${styles.cartBtn} ${styles.variantPrimary} ${getSizeClass()}`}
         >
-          <Sparkles size={16} />
+          <Sparkles size={15} aria-hidden="true" />
           <span>Enroll Free</span>
         </Link>
       ) : (
@@ -88,15 +94,18 @@ export default function AddToCartButton({
           disabled={animating}
           aria-label={`Add ${course.title} to cart`}
         >
-          <ShoppingCart size={16} />
+          <ShoppingCart size={15} aria-hidden="true" />
           <span>{animating ? 'Added!' : 'Add to Cart'}</span>
         </button>
       )}
 
       {showViewDetails && (
-        <Link href={`/premium/${course.id}`} className={styles.detailsLink}>
+        <Link
+          href={`/premium/${course.id}`}
+          className={`${styles.detailsLink} ${getSizeClass()}`}
+        >
           <span>View Details</span>
-          <ArrowRight size={14} style={{ marginLeft: '4px' }} />
+          <ArrowRight size={14} aria-hidden="true" />
         </Link>
       )}
     </div>

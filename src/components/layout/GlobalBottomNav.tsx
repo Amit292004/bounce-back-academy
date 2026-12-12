@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { motion, MotionConfig, useReducedMotion } from 'framer-motion';
 import { Home, GraduationCap, BookOpen, Bot, UserCheck } from 'lucide-react';
 import styles from './GlobalBottomNav.module.css';
 import ClassSwitcherModal from './ClassSwitcherModal';
@@ -13,9 +14,13 @@ export default function GlobalBottomNav() {
 
   const [currentHash, setCurrentHash] = useState('');
   const [isSwitcherOpen, setIsSwitcherOpen] = useState(false);
-  const [savedClass, setSavedClass] = useState<string | null>(null);
-  const [mounted, setMounted] = useState(false);
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
+
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
 
   const isClassRoute = pathname?.startsWith('/class/');
   const currentClass = isClassRoute ? decodeURIComponent(pathname.split('/')[2]) : undefined;
@@ -49,49 +54,44 @@ export default function GlobalBottomNav() {
   }, []);
 
   useEffect(() => {
-    setMounted(true);
-    setCurrentHash(window.location.hash);
-
-    const saved = localStorage.getItem('selectedClass');
-    if (saved && saved !== 'Not Selected') {
-      setSavedClass(saved);
-    }
-  }, []);
-
-  useEffect(() => {
     if (!mounted) return;
 
     const handleHashChange = () => setCurrentHash(window.location.hash);
-    handleHashChange();
+    const rafId = window.requestAnimationFrame(handleHashChange);
 
     window.addEventListener('hashchange', handleHashChange, { passive: true });
     window.addEventListener('popstate', handleHashChange, { passive: true });
     return () => {
+      window.cancelAnimationFrame(rafId);
       window.removeEventListener('hashchange', handleHashChange);
       window.removeEventListener('popstate', handleHashChange);
     };
   }, [pathname, mounted]);
 
-  useEffect(() => {
-    if (!mounted) return;
-    const saved = localStorage.getItem('selectedClass');
-    if (saved && saved !== 'Not Selected') {
-      setSavedClass(saved);
-    }
-  }, [pathname, mounted]);
+  const savedClass = mounted
+    ? (() => {
+        try {
+          const saved = localStorage.getItem('selectedClass');
+          return saved && saved !== 'Not Selected' ? saved : null;
+        } catch {
+          return null;
+        }
+      })()
+    : null;
 
   const targetClass = currentClass || (mounted ? savedClass : null);
+  const prefersReducedMotion = useReducedMotion();
 
   const tabs = [
-    { href: '/?noredirect=true', label: 'Home',      icon: <Home size={19} /> },
-    { href: '/school',           label: 'Classes',   icon: <GraduationCap size={19} /> },
-    { href: '/courses',          label: 'Courses',   icon: <BookOpen size={19} /> },
-    { href: '/ai-tutor',         label: 'AI Tutor',  icon: <Bot size={19} /> },
-    { href: '/dashboard',        label: 'Dashboard', icon: <UserCheck size={19} /> },
+    { href: '/?noredirect=true', label: 'Home',      icon: <Home size={18} strokeWidth={1.65} aria-hidden="true" /> },
+    { href: '/school',           label: 'Classes',   icon: <GraduationCap size={18} strokeWidth={1.65} aria-hidden="true" /> },
+    { href: '/courses',          label: 'Courses',   icon: <BookOpen size={18} strokeWidth={1.65} aria-hidden="true" /> },
+    { href: '/ai-tutor',         label: 'AI Tutor',  icon: <Bot size={18} strokeWidth={1.65} aria-hidden="true" /> },
+    { href: '/dashboard',        label: 'Dashboard', icon: <UserCheck size={18} strokeWidth={1.65} aria-hidden="true" /> },
   ];
 
   return (
-    <>
+    <MotionConfig reducedMotion="user">
       <nav
         className={`${styles.bottomNav} ${isKeyboardOpen ? styles.bottomNavHidden : ''}`}
         aria-label="Mobile Bottom Navigation"
@@ -119,6 +119,7 @@ export default function GlobalBottomNav() {
             <Link
               key={tab.label}
               href={tab.href}
+              aria-current={isActive ? 'page' : undefined}
               onClick={(e) => {
                 if (isClassesTab) {
                   e.preventDefault();
@@ -133,8 +134,20 @@ export default function GlobalBottomNav() {
               }}
               className={`${styles.navTab} ${isActive ? styles.navTabActive : ''}`}
             >
-              {tab.icon}
-              <span>{tab.label}</span>
+              {mounted && isActive && (
+                <motion.span
+                  layoutId="global-bottom-nav-indicator"
+                  className={styles.activeIndicator}
+                  aria-hidden="true"
+                  transition={
+                    prefersReducedMotion
+                      ? { duration: 0.01 }
+                      : { type: 'spring', stiffness: 420, damping: 34 }
+                  }
+                />
+              )}
+              <span className={styles.navIconWrap}>{tab.icon}</span>
+              <span className={styles.navLabel}>{tab.label}</span>
             </Link>
           );
         })}
@@ -147,6 +160,6 @@ export default function GlobalBottomNav() {
           onClose={() => setIsSwitcherOpen(false)}
         />
       )}
-    </>
+    </MotionConfig>
   );
 }

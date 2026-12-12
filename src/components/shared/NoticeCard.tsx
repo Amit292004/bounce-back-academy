@@ -1,7 +1,7 @@
 'use client';
 
-import React from 'react';
-import { Bell, Clock, AlertCircle, Calendar } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Bell, AlertCircle, Calendar } from 'lucide-react';
 import SafeImage from './SafeImage';
 import styles from './NoticeCard.module.css';
 
@@ -33,21 +33,31 @@ export default function NoticeCard({ notice }: NoticeCardProps) {
       })
     : '';
 
-  // Calculate relative time
-  const timeAgo = (() => {
-    if (isNaN(createdDate.getTime())) return '';
-    const diff = Date.now() - createdDate.getTime();
-    const mins = Math.floor(diff / 60000);
-    const hrs = Math.floor(mins / 60);
-    const days = Math.floor(hrs / 24);
-    if (days > 30) {
-      const months = Math.floor(days / 30);
-      return `${months} mo ago`;
-    }
-    if (days > 0) return `${days}d ago`;
-    if (hrs > 0) return `${hrs}h ago`;
-    return `${Math.max(1, mins)}m ago`;
-  })();
+  const [timeAgo, setTimeAgo] = useState('');
+
+  useEffect(() => {
+    const rafId = requestAnimationFrame(() => {
+      const ts = new Date(notice.createdAt).getTime();
+      if (isNaN(ts)) {
+        setTimeAgo('');
+        return;
+      }
+      const diff = Date.now() - ts;
+      const mins = Math.floor(diff / 60000);
+      const hrs = Math.floor(mins / 60);
+      const days = Math.floor(hrs / 24);
+      if (days > 30) {
+        setTimeAgo(`${Math.floor(days / 30)} mo ago`);
+      } else if (days > 0) {
+        setTimeAgo(`${days}d ago`);
+      } else if (hrs > 0) {
+        setTimeAgo(`${hrs}h ago`);
+      } else {
+        setTimeAgo(`${Math.max(1, mins)}m ago`);
+      }
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [notice.createdAt]);
 
   return (
     <article className={styles.card}>
@@ -58,7 +68,7 @@ export default function NoticeCard({ notice }: NoticeCardProps) {
               isBanner ? styles.tagImportant : styles.tagNotice
             }`}
           >
-            {isBanner ? <AlertCircle size={13} /> : <Bell size={13} />}
+            {isBanner ? <AlertCircle size={13} aria-hidden="true" /> : <Bell size={13} aria-hidden="true" />}
             {isBanner ? 'Important' : 'Notice'}
           </span>
           {notice.className && (
@@ -67,7 +77,7 @@ export default function NoticeCard({ notice }: NoticeCardProps) {
         </div>
 
         <div className={styles.dateArea}>
-          <Calendar size={13} />
+          <Calendar size={13} aria-hidden="true" />
           <span>{formattedDate}</span>
           {timeAgo && <span>({timeAgo})</span>}
         </div>

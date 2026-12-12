@@ -1,9 +1,9 @@
 /* ── Main Container: Aligned with 1200px Homepage Standard ── */
 .container {
-  max-width: 1200px;
+  max-width: var(--container-max);
   margin: 0 auto;
   width: 100%;
-  padding: 2.5rem 1.5rem 5rem;
+  padding: 2.5rem var(--container-gutter) 5rem;
   min-height: calc(100vh - 140px);
   box-sizing: border-box;
 }
@@ -440,7 +440,7 @@
 
 @media (max-width: 640px) {
   .container {
-    padding: 1.25rem 1rem calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    padding: 1.25rem var(--container-gutter) calc(5.5rem + env(safe-area-inset-bottom, 0px));
   }
 
   .title {

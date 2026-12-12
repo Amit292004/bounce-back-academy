@@ -3,23 +3,21 @@
   flex-direction: column;
   background: var(--surface);
   border: 1px solid var(--surface-border);
-  border-radius: var(--radius-lg, 14px);
+  border-radius: var(--radius-md);
   overflow: hidden;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
   box-shadow: var(--shadow-sm);
   position: relative;
   height: 100%;
 }
 
 .card:hover {
-  border-color: var(--primary);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
+  border-color: var(--accent-border);
+  background: var(--surface-card);
 }
 
 .cardEnrolled {
-  border-color: rgba(16, 185, 129, 0.35);
-  background: linear-gradient(180deg, var(--surface) 0%, rgba(16, 185, 129, 0.04) 100%);
+  border-color: var(--success-border);
 }
 
 .mediaArea {
@@ -28,6 +26,7 @@
   height: 160px;
   background: var(--surface-card);
   overflow: hidden;
+  border-bottom: 1px solid var(--surface-border);
 }
 
 .typeBadge {
@@ -35,15 +34,13 @@
   top: 10px;
   left: 10px;
   z-index: 2;
-  font-size: 0.7rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 0.25rem 0.6rem;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.75);
-  color: #ffffff;
-  backdrop-filter: blur(6px);
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+  color: var(--foreground);
+  border: 1px solid var(--surface-border);
 }
 
 .classBadge {
@@ -51,12 +48,12 @@
   top: 10px;
   right: 10px;
   z-index: 2;
-  font-size: 0.7rem;
-  font-weight: 700;
-  padding: 0.25rem 0.6rem;
-  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-xs);
   background: var(--surface);
-  color: var(--foreground);
+  color: var(--secondary);
   border: 1px solid var(--surface-border);
 }
 
@@ -68,21 +65,22 @@
 }
 
 .title {
+  font-family: var(--font-display);
   font-size: 1.05rem;
   font-weight: 700;
   color: var(--foreground);
   margin: 0 0 0.45rem;
   line-height: 1.35;
-  letter-spacing: -0.01em;
 }
 
 .description {
-  font-size: 0.825rem;
+  font-size: 0.84rem;
   color: var(--secondary);
   margin: 0 0 0.95rem;
   line-height: 1.5;
   display: -webkit-box;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -92,9 +90,9 @@
   flex-direction: column;
   gap: 0.35rem;
   margin-bottom: 1.25rem;
-  padding: 0.6rem 0.75rem;
-  border-radius: var(--radius-md, 10px);
-  background: var(--surface-card);
+  padding: 0.65rem 0.8rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-tint);
   border: 1px solid var(--surface-border);
 }
 
@@ -102,108 +100,180 @@
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  font-size: 0.76rem;
-  color: var(--foreground);
-  opacity: 0.85;
+  font-size: 0.78rem;
+  color: var(--secondary);
 }
 
 .featureIcon {
-  color: #10b981;
+  color: var(--success);
   flex-shrink: 0;
 }
 
 .cardFooter {
   margin-top: auto;
-  padding-top: 0.85rem;
+  padding-top: 0.9rem;
   border-top: 1px solid var(--surface-border);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.7rem;
+}
+
+.pricingHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-
-.pricing {
-  display: flex;
-  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 28px;
+  width: 100%;
 }
 
 .priceRow {
   display: flex;
   align-items: baseline;
-  gap: 0.4rem;
+  gap: 0.45rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .currentPrice {
+  font-family: var(--font-display);
   font-size: 1.25rem;
-  font-weight: 800;
+  font-weight: 700;
+  line-height: 1;
   color: var(--foreground);
 }
 
 .originalPrice {
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   text-decoration: line-through;
-  color: var(--secondary);
-  opacity: 0.85;
+  color: var(--muted);
 }
 
 .discountBadge {
-  font-size: 0.68rem;
-  font-weight: 700;
-  color: #34d399;
-  background: rgba(16, 185, 129, 0.14);
-  padding: 0.15rem 0.4rem;
-  border-radius: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--success);
+  background: var(--success-soft);
+  border: 1px solid var(--success-border);
+  padding: 0.16rem 0.5rem;
+  border-radius: var(--radius-xs);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
-:global(.light) .discountBadge {
-  color: #047857;
-  background: rgba(16, 185, 129, 0.12);
-}
-
-.actions {
-  display: flex;
+.unlockedStatus {
+  display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--success);
+  background: var(--success-soft);
+  border: 1px solid var(--success-border);
+  padding: 0.18rem 0.55rem;
+  border-radius: var(--radius-xs);
+  white-space: nowrap;
+}
+
+.ownedMeta {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.actionsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.actionsSingle {
+  display: flex;
+  width: 100%;
+}
+
+.cartSlot {
+  min-width: 0;
+}
+
+.cartSlot > button,
+.cartSlot > a {
+  width: 100%;
+  min-height: 38px;
+  padding: 0.5rem 0.7rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
+  font-weight: 600;
 }
 
 .viewContentBtn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.4rem;
-  padding: 0.55rem 0.95rem;
-  border-radius: var(--radius-md, 10px);
-  background: rgba(16, 185, 129, 0.15);
-  border: 1px solid rgba(16, 185, 129, 0.35);
-  color: #10b981;
+  width: 100%;
+  min-height: 38px;
+  padding: 0.5rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background: var(--success-soft);
+  border: 1px solid var(--success-border);
+  color: var(--success);
   font-size: 0.825rem;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
+  white-space: nowrap;
+  transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
 }
 
 .viewContentBtn:hover {
-  background: rgba(16, 185, 129, 0.25);
+  background: color-mix(in oklch, var(--success) 18%, transparent);
   transform: translateY(-1px);
 }
 
 .buyNowBtn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.35rem;
-  padding: 0.55rem 0.95rem;
-  border-radius: var(--radius-md, 10px);
-  background: var(--primary);
-  border: 1px solid var(--primary);
-  color: var(--primary-foreground);
-  font-size: 0.825rem;
-  font-weight: 700;
+  width: 100%;
+  min-height: 38px;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  border: 1px solid transparent;
+  color: var(--accent-ink);
+  font-size: 0.82rem;
+  font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
   white-space: nowrap;
 }
 
 .buyNowBtn:hover {
-  background: var(--primary-hover);
+  background: var(--accent-hover);
   transform: translateY(-1px);
+}
+
+@media (max-width: 359px) {
+  .actionsGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.viewContentBtn:focus-visible,
+.buyNowBtn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .viewContentBtn,
+  .buyNowBtn {
+    transition: none;
+    transform: none;
+  }
 }

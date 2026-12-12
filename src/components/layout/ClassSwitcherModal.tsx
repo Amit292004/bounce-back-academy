@@ -18,25 +18,6 @@ interface ClassSwitcherModalProps {
   currentClass?: string;
 }
 
-const COURSE_COLORS: Record<string, string> = {
-  '8':     '#6366f1',
-  '9':     '#8b5cf6',
-  '10':    '#0ea5e9',
-  '11':    '#f59e0b',
-  '12':    '#10b981',
-  'cuet':  '#06b6d4',
-  'jee':   '#f97316',
-  'neet':  '#ef4444',
-  'skill': '#10b981',
-};
-
-function getCourseColor(name: string): string {
-  const n = name.toLowerCase();
-  for (const [key, color] of Object.entries(COURSE_COLORS)) {
-    if (n.includes(key)) return color;
-  }
-  return '#8b5cf6'; // fallback violet
-}
 const FALLBACK_COURSES: Course[] = [
   { id: 'fb1', name: 'Class 8', imageUrl: null, caption: null },
   { id: 'fb2', name: 'Class 9', imageUrl: null, caption: null },
@@ -164,7 +145,7 @@ export default function ClassSwitcherModal({ isOpen, onClose, currentClass }: Cl
         <div className={styles.grid}>
           {isFetching ? (
             <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
-              Loading classes...
+              Loading classes…
             </div>
           ) : courses.length === 0 ? (
             <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
@@ -172,7 +153,6 @@ export default function ClassSwitcherModal({ isOpen, onClose, currentClass }: Cl
             </div>
           ) : (
             courses.map((course) => {
-              const color = getCourseColor(course.name);
               const isActive = currentClass
                 ? currentClass.toLowerCase() === course.name.toLowerCase()
                 : false;
@@ -191,8 +171,8 @@ export default function ClassSwitcherModal({ isOpen, onClose, currentClass }: Cl
                     </div>
                   </div>
                   {isActive && (
-                    <div className={styles.checkCircle} style={{ background: color }}>
-                      <Check size={12} strokeWidth={3} />
+                    <div className={styles.checkCircle}>
+                      <Check size={12} strokeWidth={3} aria-hidden="true" />
                     </div>
                   )}
                 </button>

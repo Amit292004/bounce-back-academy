@@ -340,7 +340,7 @@ export default function FaqSection() {
                     onClick={() => setSelectedCategory('all')}
                     className={styles.primaryActionButton}
                   >
-                    View All Matching Questions ({totalMatchesAcrossAll})
+                    Show {totalMatchesAcrossAll} matches
                   </button>
                 ) : (
                   <button
@@ -348,7 +348,7 @@ export default function FaqSection() {
                     onClick={handleResetFilters}
                     className={styles.primaryActionButton}
                   >
-                    Clear Search &amp; Filters
+                    Reset search
                   </button>
                 )}
               </div>

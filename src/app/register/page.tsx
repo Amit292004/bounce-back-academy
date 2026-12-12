@@ -1,13 +1,29 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { GoogleOAuthProvider, GoogleLogin, CredentialResponse } from '@react-oauth/google';
-import { Eye, EyeOff } from 'lucide-react';
+import { GoogleOAuthProvider } from '@react-oauth/google';
+import { AlertCircle, ArrowRight, Check, Eye, EyeOff, GraduationCap, Lock, Mail, Phone, User } from 'lucide-react';
 import AuthLayout from '@/components/auth/AuthLayout';
+import GoogleAuthButton from '@/components/auth/GoogleAuthButton';
 import styles from '@/components/auth/Auth.module.css';
 import { logger } from '@/lib/logger';
+
+const DEFAULT_CLASS_OPTIONS = [
+  'Class 8',
+  'Class 9',
+  'Class 10',
+  'Class 11 Science',
+  'Class 11 Arts',
+  'Class 11 Commerce',
+  'Class 12 Science',
+  'Class 12 Arts',
+  'Class 12 Commerce',
+  'JEE & NEET',
+  'CUET',
+  'Other',
+];
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -23,6 +39,16 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(true);
   const [courses, setCourses] = useState<{ id: string; name: string }[]>([]);
+  const [classMenuOpen, setClassMenuOpen] = useState(false);
+  const [activeOptionIndex, setActiveOptionIndex] = useState(-1);
+  const classDropdownRef = useRef<HTMLDivElement | null>(null);
+  const classTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const optionRefs = useRef<(HTMLLIElement | null)[]>([]);
+
+  const classOptions =
+    Array.isArray(courses) && courses.length > 0
+      ? courses.map((c) => c.name)
+      : DEFAULT_CLASS_OPTIONS;
 
   useEffect(() => {
     fetch('/api/student/me')
@@ -43,14 +69,14 @@ export default function RegisterPage() {
       });
   }, [router]);
 
-  const handleGoogleSuccess = async (credentialResponse: CredentialResponse) => {
+  const handleGoogleSuccess = async (accessToken: string) => {
     setLoading(true);
     setError('');
     try {
       const res = await fetch('/api/student/google-auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: credentialResponse.credential }),
+        body: JSON.stringify({ accessToken }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -74,6 +100,80 @@ export default function RegisterPage() {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
+  useEffect(() => {
+    if (!classMenuOpen) return;
+
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (
+        classDropdownRef.current &&
+        !classDropdownRef.current.contains(event.target as Node)
+      ) {
+        setClassMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [classMenuOpen]);
+
+  useEffect(() => {
+    if (classMenuOpen && activeOptionIndex >= 0) {
+      optionRefs.current[activeOptionIndex]?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [classMenuOpen, activeOptionIndex]);
+
+  const selectClassOption = (value: string) => {
+    setForm((prev) => ({ ...prev, className: value }));
+    setClassMenuOpen(false);
+    classTriggerRef.current?.focus();
+  };
+
+  const toggleClassMenu = () => {
+    setClassMenuOpen((open) => {
+      const nextOpen = !open;
+      if (nextOpen) {
+        const currentIdx = classOptions.indexOf(form.className);
+        setActiveOptionIndex(currentIdx >= 0 ? currentIdx : 0);
+      }
+      return nextOpen;
+    });
+  };
+
+  const handleClassKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (!classMenuOpen) {
+        const currentIdx = classOptions.indexOf(form.className);
+        setActiveOptionIndex(currentIdx >= 0 ? currentIdx : 0);
+        setClassMenuOpen(true);
+      } else {
+        setActiveOptionIndex((prev) => (prev + 1) % classOptions.length);
+      }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!classMenuOpen) {
+        const currentIdx = classOptions.indexOf(form.className);
+        setActiveOptionIndex(currentIdx >= 0 ? currentIdx : classOptions.length - 1);
+        setClassMenuOpen(true);
+      } else {
+        setActiveOptionIndex((prev) => (prev - 1 + classOptions.length) % classOptions.length);
+      }
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      if (classMenuOpen) {
+        e.preventDefault();
+        const chosen = classOptions[activeOptionIndex];
+        if (chosen) selectClassOption(chosen);
+      }
+    } else if (e.key === 'Escape') {
+      if (classMenuOpen) {
+        e.preventDefault();
+        setClassMenuOpen(false);
+      }
+    } else if (e.key === 'Tab') {
+      setClassMenuOpen(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -84,6 +184,7 @@ export default function RegisterPage() {
     }
     if (!form.className) {
       setError('Please select your class or course');
+      classTriggerRef.current?.focus();
       return;
     }
     if (!form.email.trim()) {
@@ -131,7 +232,7 @@ export default function RegisterPage() {
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--background)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', color: 'var(--secondary)', fontSize: '0.9rem', fontWeight: 500 }}>
           <div className={styles.pageSpinner} />
-          <span>Verifying session...</span>
+          <span>Verifying session…</span>
         </div>
       </div>
     );
@@ -157,18 +258,23 @@ export default function RegisterPage() {
             <label htmlFor="name" className={styles.label}>
               Full name
             </label>
-            <input
-              id="name"
-              name="name"
-              type="text"
-              placeholder="Your name"
-              autoComplete="name"
-              value={form.name}
-              onChange={handleChange}
-              required
-              maxLength={100}
-              className={styles.input}
-            />
+            <div className={styles.inputWrapper}>
+              <span className={styles.inputIcon} aria-hidden="true">
+                <User size={16} strokeWidth={1.65} />
+              </span>
+              <input
+                id="name"
+                name="name"
+                type="text"
+                placeholder="Your name"
+                autoComplete="name"
+                value={form.name}
+                onChange={handleChange}
+                required
+                maxLength={100}
+                className={`${styles.input} ${styles.inputWithIcon}`}
+              />
+            </div>
           </div>
 
           {/* Class Selection */}
@@ -176,38 +282,68 @@ export default function RegisterPage() {
             <label htmlFor="className" className={styles.label}>
               Class / Course
             </label>
-            <select
-              id="className"
-              name="className"
-              value={form.className}
-              onChange={handleChange}
-              required
-              className={styles.input}
-            >
-              <option value="">Select your class</option>
-              {Array.isArray(courses) && courses.length > 0 ? (
-                courses.map((c) => (
-                  <option key={c.id} value={c.name}>
-                    {c.name}
-                  </option>
-                ))
-              ) : (
-                <>
-                  <option value="Class 8">Class 8</option>
-                  <option value="Class 9">Class 9</option>
-                  <option value="Class 10">Class 10</option>
-                  <option value="Class 11 Science">Class 11 Science</option>
-                  <option value="Class 11 Arts">Class 11 Arts</option>
-                  <option value="Class 11 Commerce">Class 11 Commerce</option>
-                  <option value="Class 12 Science">Class 12 Science</option>
-                  <option value="Class 12 Arts">Class 12 Arts</option>
-                  <option value="Class 12 Commerce">Class 12 Commerce</option>
-                  <option value="JEE & NEET">JEE &amp; NEET</option>
-                  <option value="CUET">CUET</option>
-                  <option value="Other">Other</option>
-                </>
+            <div className={styles.inputWrapper} ref={classDropdownRef}>
+              <span className={styles.inputIcon} aria-hidden="true">
+                <GraduationCap size={16} strokeWidth={1.65} />
+              </span>
+              <input type="hidden" name="className" value={form.className} />
+              <button
+                ref={classTriggerRef}
+                type="button"
+                id="className"
+                role="combobox"
+                aria-haspopup="listbox"
+                aria-expanded={classMenuOpen}
+                aria-controls="className-listbox"
+                aria-required="true"
+                onClick={toggleClassMenu}
+                onKeyDown={handleClassKeyDown}
+                className={`${styles.input} ${styles.inputWithIcon} ${styles.selectTrigger} ${classMenuOpen ? styles.selectTriggerOpen : ''}`}
+              >
+                <span className={styles.selectValue}>
+                  {form.className || 'Select your class'}
+                </span>
+              </button>
+              <span
+                className={`${styles.selectArrow} ${classMenuOpen ? styles.selectArrowOpen : ''}`}
+                aria-hidden="true"
+              >
+                <svg width="10" height="7" viewBox="0 0 10 7" fill="currentColor">
+                  <path d="M0.5 0.75L5 6.25L9.5 0.75H0.5Z" />
+                </svg>
+              </span>
+              {classMenuOpen && (
+                <ul
+                  id="className-listbox"
+                  role="listbox"
+                  aria-label="Class / Course"
+                  className={styles.selectMenu}
+                >
+                  {classOptions.map((option, idx) => {
+                    const isSelected = form.className === option;
+                    const isActive = activeOptionIndex === idx;
+                    return (
+                      <li
+                        key={option}
+                        ref={(el) => {
+                          optionRefs.current[idx] = el;
+                        }}
+                        role="option"
+                        aria-selected={isSelected}
+                        onMouseEnter={() => setActiveOptionIndex(idx)}
+                        onClick={() => selectClassOption(option)}
+                        className={`${styles.selectOption} ${isSelected ? styles.selectOptionSelected : ''} ${isActive ? styles.selectOptionActive : ''}`}
+                      >
+                        <span>{option}</span>
+                        {isSelected && (
+                          <Check size={14} strokeWidth={2} className={styles.selectOptionCheck} aria-hidden="true" />
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
               )}
-            </select>
+            </div>
           </div>
         </div>
 
@@ -218,18 +354,23 @@ export default function RegisterPage() {
             <label htmlFor="email" className={styles.label}>
               Email address
             </label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              placeholder="name@example.com"
-              autoComplete="email"
-              value={form.email}
-              onChange={handleChange}
-              required
-              maxLength={254}
-              className={styles.input}
-            />
+            <div className={styles.inputWrapper}>
+              <span className={styles.inputIcon} aria-hidden="true">
+                <Mail size={16} strokeWidth={1.65} />
+              </span>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                placeholder="name@example.com"
+                autoComplete="email"
+                value={form.email}
+                onChange={handleChange}
+                required
+                maxLength={254}
+                className={`${styles.input} ${styles.inputWithIcon}`}
+              />
+            </div>
           </div>
 
           {/* Mobile Number */}
@@ -237,18 +378,23 @@ export default function RegisterPage() {
             <label htmlFor="mobile" className={styles.label}>
               Mobile number
             </label>
-            <input
-              id="mobile"
-              name="mobile"
-              type="tel"
-              placeholder="10-digit number"
-              autoComplete="tel"
-              value={form.mobile}
-              onChange={handleChange}
-              required
-              maxLength={20}
-              className={styles.input}
-            />
+            <div className={styles.inputWrapper}>
+              <span className={styles.inputIcon} aria-hidden="true">
+                <Phone size={16} strokeWidth={1.65} />
+              </span>
+              <input
+                id="mobile"
+                name="mobile"
+                type="tel"
+                placeholder="10-digit number"
+                autoComplete="tel"
+                value={form.mobile}
+                onChange={handleChange}
+                required
+                maxLength={20}
+                className={`${styles.input} ${styles.inputWithIcon}`}
+              />
+            </div>
           </div>
         </div>
 
@@ -258,6 +404,9 @@ export default function RegisterPage() {
             Password
           </label>
           <div className={styles.inputWrapper}>
+            <span className={styles.inputIcon} aria-hidden="true">
+              <Lock size={16} strokeWidth={1.65} />
+            </span>
             <input
               id="password"
               name="password"
@@ -269,7 +418,7 @@ export default function RegisterPage() {
               required
               minLength={6}
               maxLength={128}
-              className={`${styles.input} ${styles.inputHasToggle}`}
+              className={`${styles.input} ${styles.inputWithIcon} ${styles.inputHasToggle}`}
             />
             <button
               type="button"
@@ -278,7 +427,7 @@ export default function RegisterPage() {
               aria-label={showPassword ? 'Hide password' : 'Show password'}
               tabIndex={0}
             >
-              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              {showPassword ? <EyeOff size={16} strokeWidth={1.65} /> : <Eye size={16} strokeWidth={1.65} />}
             </button>
           </div>
         </div>
@@ -286,6 +435,7 @@ export default function RegisterPage() {
         {/* Error Alert */}
         {error && (
           <div className={styles.alertError} role="alert">
+            <AlertCircle size={16} strokeWidth={1.65} className={styles.alertIcon} aria-hidden="true" />
             <span>{error}</span>
           </div>
         )}
@@ -295,10 +445,13 @@ export default function RegisterPage() {
           {loading ? (
             <>
               <span className={styles.spinner} />
-              <span>Creating account...</span>
+              <span>Creating account…</span>
             </>
           ) : (
-            <span>Create Account</span>
+            <>
+              <span>Create Account</span>
+              <ArrowRight size={16} strokeWidth={1.65} className={styles.submitArrow} aria-hidden="true" />
+            </>
           )}
         </button>
       </form>
@@ -307,20 +460,16 @@ export default function RegisterPage() {
       {googleClientId && (
         <>
           <div className={styles.divider}>
-            <span>OR</span>
+            <span>or</span>
           </div>
 
           <div className={styles.googleWrapper}>
             <GoogleOAuthProvider clientId={googleClientId}>
-              <GoogleLogin
+              <GoogleAuthButton
+                label="Sign up with Google"
+                disabled={loading}
                 onSuccess={handleGoogleSuccess}
                 onError={() => setError('Google Sign Up was cancelled or failed.')}
-                theme="outline"
-                size="large"
-                shape="rectangular"
-                text="signup_with"
-                logo_alignment="center"
-                width="380"
               />
             </GoogleOAuthProvider>
           </div>

@@ -12,31 +12,32 @@ interface DesktopSearchTriggerProps {
 
 export function DesktopSearchTrigger({
   onClick,
-  placeholder = 'Search courses, notes, subjects...',
+  placeholder = 'Search',
   className = '',
 }: DesktopSearchTriggerProps) {
   const [shortcutText, setShortcutText] = useState('Ctrl K');
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
+    const rafId = requestAnimationFrame(() => {
       const isMac = navigator.platform.toUpperCase().includes('MAC') ||
         navigator.userAgent.toUpperCase().includes('MAC');
       setShortcutText(isMac ? '⌘ K' : 'Ctrl K');
-    }
+    });
+    return () => cancelAnimationFrame(rafId);
   }, []);
 
   return (
     <button
       type="button"
-      className={`${styles.desktopTrigger} ${className}`}
+      className={`${styles.desktopTrigger} ${className}`.trim()}
       onClick={onClick}
       aria-label="Open Universal Search (Press Ctrl K)"
       title={`Open Universal Search (${shortcutText})`}
     >
-      <div className={styles.triggerLeft}>
-        <Search size={14} className={styles.searchIcon} aria-hidden="true" />
+      <span className={styles.triggerLeft}>
+        <Search size={14} strokeWidth={1.75} className={styles.searchIcon} aria-hidden="true" />
         <span className={styles.triggerText}>{placeholder}</span>
-      </div>
+      </span>
       <kbd className={styles.shortcutBadge}>{shortcutText}</kbd>
     </button>
   );
@@ -54,12 +55,12 @@ export function MobileSearchTrigger({
   return (
     <button
       type="button"
-      className={`${styles.mobileIconBtn} ${className}`}
+      className={`${styles.mobileIconBtn} ${className}`.trim()}
       onClick={onClick}
       aria-label="Search courses, notes, and subjects"
       title="Search platform"
     >
-      <Search size={18} />
+      <Search size={18} strokeWidth={1.75} aria-hidden="true" />
     </button>
   );
 }
@@ -71,7 +72,7 @@ interface MobileMenuSearchTriggerProps {
 
 export function MobileMenuSearchTrigger({
   onClick,
-  placeholder = 'Search courses, notes, subjects, exams...',
+  placeholder = 'Search notes, papers, exams',
 }: MobileMenuSearchTriggerProps) {
   return (
     <button
@@ -80,7 +81,7 @@ export function MobileMenuSearchTrigger({
       onClick={onClick}
       aria-label="Open Universal Search"
     >
-      <Search size={16} className={styles.searchIcon} aria-hidden="true" />
+      <Search size={16} strokeWidth={1.75} className={styles.searchIcon} aria-hidden="true" />
       <span className={styles.mobileMenuTriggerText}>{placeholder}</span>
       <kbd className={styles.shortcutBadge}>Search</kbd>
     </button>

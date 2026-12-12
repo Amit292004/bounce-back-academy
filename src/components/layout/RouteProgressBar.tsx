@@ -90,21 +90,21 @@ export default function RouteProgressBar() {
         top: 0,
         left: 0,
         right: 0,
-        height: '2.5px',
+        height: '2px',
         zIndex: 99999,
         pointerEvents: 'none',
         opacity: visible ? 1 : 0,
-        transition: 'opacity 180ms cubic-bezier(0.22, 1, 0.36, 1)',
+        transition: 'opacity 180ms var(--ease-out)',
       }}
     >
       <div
         style={{
           width: '100%',
           height: '100%',
-          background: 'linear-gradient(90deg, var(--brand-orange, #f97316), #fb923c)',
+          background: 'var(--accent)',
           transformOrigin: 'left center',
           transform: `scaleX(${progress})`,
-          transition: 'transform 160ms cubic-bezier(0.22, 1, 0.36, 1)',
+          transition: 'transform 160ms var(--ease-out)',
         }}
       />
     </div>

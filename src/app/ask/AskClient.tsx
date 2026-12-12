@@ -38,8 +38,11 @@ import {
   Maximize2,
   Minimize2,
   Zap,
-  Target
+  Target,
+  ChevronDown,
+  X
 } from 'lucide-react';
+import ThemeToggle from '@/components/ThemeToggle';
 import { fetchPublicList, fetchStudentMe } from '@/lib/clientCache';
 import { recordStudyAction, saveLastActivity } from '@/lib/studyProgress';
 import styles from './ask.module.css';
@@ -145,6 +148,14 @@ function escapeHtmlEntities(raw: string): string {
     .replace(/"/g, '&quot;');
 }
 
+function stripThinkingTags(raw: string): string {
+  // Strip completed <think>...</think> blocks and any trailing incomplete <think>... during streaming
+  return raw
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/<think>[\s\S]*$/gi, '')
+    .trimStart();
+}
+
 /**
  * Publication-grade renderer using KaTeX for formulas and sanitized markdown for code/text
  */
@@ -154,6 +165,19 @@ function renderCleanMarkdown(text: string): string {
     const token = `@@BBAHTML${placeholders.length}@@`;
     placeholders.push(html);
     return token;
+  };
+
+  const renderMath = (math: string, displayMode: boolean) => {
+    try {
+      const rendered = katex.renderToString(math.trim(), { displayMode, throwOnError: false });
+      return displayMode
+        ? stashHtml(`<div class="${styles.katexBlock}">${rendered}</div>`)
+        : stashHtml(rendered);
+    } catch {
+      return displayMode
+        ? stashHtml(`<div class="${styles.katexBlock}"><code>${escapeHtmlEntities(math.trim())}</code></div>`)
+        : stashHtml(`<span class="${styles.mathExpr}">${escapeHtmlEntities(math.trim())}</span>`);
+    }
   };
 
   // 1. Stash code blocks first so math inside code snippets isn't transformed
@@ -168,44 +192,37 @@ function renderCleanMarkdown(text: string): string {
   // 2. Stash inline code
   out = out.replace(/`([^`\n]+)`/g, (_m, code) => stashHtml(`<code>${escapeHtmlEntities(code)}</code>`));
 
-  // 3. Render & stash block math: $$ ... $$
-  out = out.replace(/\$\$([\s\S]*?)\$\$/g, (_match, math) => {
-    try {
-      const rendered = katex.renderToString(math.trim(), { displayMode: true, throwOnError: false });
-      return stashHtml(`<div class="${styles.katexBlock}">${rendered}</div>`);
-    } catch {
-      return stashHtml(`<div class="${styles.katexBlock}"><code>${escapeHtmlEntities(math.trim())}</code></div>`);
-    }
-  });
+  // 3. Render & stash block math: $$ ... $$ and \[ ... \]
+  out = out.replace(/\$\$([\s\S]*?)\$\$/g, (_match, math) => renderMath(math, true));
+  out = out.replace(/\\\[([\s\S]*?)\\\]/g, (_match, math) => renderMath(math, true));
 
-  // 4. Render & stash inline math: $ ... $
-  out = out.replace(/\$([^\$\n]+)\$/g, (_match, math) => {
-    try {
-      return stashHtml(katex.renderToString(math.trim(), { displayMode: false, throwOnError: false }));
-    } catch {
-      return stashHtml(`<span class="${styles.mathExpr}">${escapeHtmlEntities(math.trim())}</span>`);
-    }
-  });
+  // 4. Render & stash inline math: $ ... $ and \( ... \)
+  out = out.replace(/\\\(([\s\S]*?)\\\)/g, (_match, math) => renderMath(math, false));
+  out = out.replace(/\$([^\$\n]+)\$/g, (_match, math) => renderMath(math, false));
 
   // 5. Escape raw HTML in remaining prose before applying markdown tags
   out = escapeHtmlEntities(out);
 
-  // 6. Bold & Italic
+  // 6. Horizontal rules & subheadings inside sections (e.g. ### Step 1: ...)
+  out = out.replace(/^\s*---+\s*$/gm, '');
+  out = out.replace(/^#{2,4}\s+(.+)$/gm, `<h4 class="${styles.mdHeading}">$1</h4>`);
+
+  // 7. Bold & Italic
   out = out.replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>');
   out = out.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
   out = out.replace(/\*([^\*\n]+)\*/g, '<em>$1</em>');
 
-  // 7. Lists
+  // 8. Lists
   out = out.replace(/^\d+\.\s+(.+)$/gm, '<li class="clean-oli" style="margin-bottom:0.25rem;">$1</li>');
   out = out.replace(/^[-•*]\s+(.+)$/gm, '<li class="clean-uli" style="margin-bottom:0.25rem;">$1</li>');
   out = out.replace(/(<li class="clean-oli">.*?<\/li>\n?)+/g, m => `<ol style="padding-left:1.3rem;margin:0.5rem 0;">${m}</ol>`);
   out = out.replace(/(<li class="clean-uli">.*?<\/li>\n?)+/g, m => `<ul style="padding-left:1.3rem;margin:0.5rem 0;list-style:disc;">${m}</ul>`);
 
-  // 8. Paragraphs & line breaks
+  // 9. Paragraphs & line breaks (avoid extra breaks around block elements)
   out = out.replace(/\n\n+/g, '</p><p>');
   out = out.replace(/\n/g, '<br />');
 
-  // 9. Restore sanitized KaTeX/code HTML placeholders
+  // 10. Restore sanitized KaTeX/code HTML placeholders
   out = out.replace(/@@BBAHTML(\d+)@@/g, (_m, idx) => placeholders[Number(idx)] || '');
 
   return `<p>${out}</p>`;
@@ -225,12 +242,15 @@ interface ParsedSections {
  */
 function parseAcademicSections(rawText: string): ParsedSections {
   const sections: ParsedSections = {};
+  const normalized = rawText
+    .replace(/^\s*\*\*(#{1,3}\s*[^*\n]+)\*\*\s*$/gm, '$1')
+    .replace(/^(#{1,3}\s*)\*\*([^*\n]+)\*\*\s*$/gm, '$1$2');
 
-  const topicMatch = rawText.match(/##\s*Topic\s*\n([\s\S]*?)(?=##\s*Concept|##\s*Step-by-Step Solution|##\s*Final Answer|##\s*Key Takeaway|$)/i);
-  const conceptMatch = rawText.match(/##\s*Concept\s*\n([\s\S]*?)(?=##\s*Step-by-Step Solution|##\s*Final Answer|##\s*Key Takeaway|$)/i);
-  const solutionMatch = rawText.match(/##\s*Step-by-Step Solution\s*\n([\s\S]*?)(?=##\s*Final Answer|##\s*Key Takeaway|$)/i);
-  const finalAnswerMatch = rawText.match(/##\s*Final Answer\s*\n([\s\S]*?)(?=##\s*Key Takeaway|$)/i);
-  const takeawayMatch = rawText.match(/##\s*Key Takeaway\s*\n([\s\S]*?$)/i);
+  const topicMatch = normalized.match(/##\s*Topic\s*\n([\s\S]*?)(?=##\s*(?:Core\s+)?Concept|##\s*Step-by-Step|##\s*Final Answer|##\s*(?:Exam Technique\s*&\s*)?Key Takeaway|$)/i);
+  const conceptMatch = normalized.match(/##\s*(?:Core\s+)?Concept\s*\n([\s\S]*?)(?=##\s*Step-by-Step|##\s*Final Answer|##\s*(?:Exam Technique\s*&\s*)?Key Takeaway|$)/i);
+  const solutionMatch = normalized.match(/##\s*Step-by-Step(?:\s*Derivation\s*&)?\s*Solution\s*\n([\s\S]*?)(?=##\s*Final Answer|##\s*(?:Exam Technique\s*&\s*)?Key Takeaway|$)/i);
+  const finalAnswerMatch = normalized.match(/##\s*Final Answer\s*\n([\s\S]*?)(?=##\s*(?:Exam Technique\s*&\s*)?Key Takeaway|$)/i);
+  const takeawayMatch = normalized.match(/##\s*(?:Exam Technique\s*&\s*)?Key Takeaway\s*\n([\s\S]*?$)/i);
 
   if (topicMatch || conceptMatch || solutionMatch || finalAnswerMatch || takeawayMatch) {
     if (topicMatch) sections.topic = topicMatch[1].trim();
@@ -275,10 +295,16 @@ function AskClientInner() {
   const [historySearch, setHistorySearch] = useState('');
   const [showHistory, setShowHistory] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [sessionSaved, setSessionSaved] = useState(false);
+  const [showScrollBottom, setShowScrollBottom] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
 
-  const chatEndRef = useRef<HTMLDivElement>(null);
+  const chatBodyRef = useRef<HTMLDivElement>(null);
+  const latestUserRowRef = useRef<HTMLDivElement>(null);
+  const pendingTurnScrollRef = useRef(false);
+  const settingsRef = useRef<HTMLDivElement>(null);
+  const settingsBtnRef = useRef<HTMLButtonElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const streamingRef = useRef<string>('');
@@ -337,10 +363,49 @@ function AskClientInner() {
         if (active) setIsAuthenticated(false);
       });
 
+    const mq = window.matchMedia('(max-width: 768px)');
+    const handleViewportChange = (e: MediaQueryListEvent) => {
+      if (e.matches) setShowHistory(false);
+    };
+    mq.addEventListener('change', handleViewportChange);
+
     return () => {
       active = false;
+      mq.removeEventListener('change', handleViewportChange);
     };
   }, [classParam]);
+
+  // Focus textarea when arriving with a prefilled ?doubt= or ?q= query
+  useEffect(() => {
+    if (qParam && textareaRef.current) {
+      textareaRef.current.focus();
+    }
+  }, [qParam]);
+
+  // Close Settings drawer on Escape or outside click
+  useEffect(() => {
+    if (!showSettings) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        settingsRef.current &&
+        !settingsRef.current.contains(target) &&
+        settingsBtnRef.current &&
+        !settingsBtnRef.current.contains(target)
+      ) {
+        setShowSettings(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowSettings(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [showSettings]);
 
   // Textarea auto-resize
   useEffect(() => {
@@ -350,10 +415,43 @@ function AskClientInner() {
     }
   }, [input]);
 
-  // Auto-scroll on new message or error
+  // Anchor scroll to the newly submitted question so the AI answer reads top-down (never hijack to bottom)
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, streamingContent, error]);
+    if (!pendingTurnScrollRef.current) return;
+    pendingTurnScrollRef.current = false;
+    const container = chatBodyRef.current;
+    const targetRow = latestUserRowRef.current;
+    if (container && targetRow) {
+      const containerRect = container.getBoundingClientRect();
+      const targetRect = targetRow.getBoundingClientRect();
+      const nextTop = container.scrollTop + (targetRect.top - containerRect.top) - 16;
+      container.scrollTo({
+        top: Math.max(0, nextTop),
+        behavior: 'smooth',
+      });
+    }
+  }, [messages]);
+
+  const updateScrollBottomVisibility = useCallback(() => {
+    const el = chatBodyRef.current;
+    if (!el) {
+      setShowScrollBottom(false);
+      return;
+    }
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    setShowScrollBottom(distanceFromBottom > 120);
+  }, []);
+
+  useEffect(() => {
+    const id = setTimeout(updateScrollBottomVisibility, 60);
+    return () => clearTimeout(id);
+  }, [messages, streamingContent, updateScrollBottomVisibility]);
+
+  const scrollToBottom = useCallback(() => {
+    const el = chatBodyRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+  }, []);
 
   // Cleanup timers & speech on unmount
   useEffect(() => {
@@ -538,6 +636,7 @@ function AskClientInner() {
 
       const userMsg: Message = { role: 'user', content: text, timestamp: new Date(), id: uid() };
       const updatedMessages = [...messages, userMsg];
+      pendingTurnScrollRef.current = true;
       setMessages(updatedMessages);
       setInput('');
       setIsStreaming(true);
@@ -627,14 +726,16 @@ function AskClientInner() {
 
   // Regenerate latest response
   const regenerate = useCallback(() => {
+    if (isStreaming) return;
     const lastUser = [...messages].reverse().find(m => m.role === 'user');
     if (!lastUser) return;
-    const lastAiIdx = [...messages].reverse().findIndex(m => m.role === 'assistant');
-    if (lastAiIdx >= 0) {
+    setError('');
+    const lastMsg = messages[messages.length - 1];
+    if (lastMsg?.role === 'assistant') {
       setMessages(prev => prev.slice(0, prev.length - 1));
     }
     setTimeout(() => sendMessage(lastUser.content), 50);
-  }, [messages, sendMessage]);
+  }, [messages, isStreaming, sendMessage]);
 
   // Copy text to clipboard
   const copyToClipboard = useCallback((text: string, id: string) => {
@@ -651,20 +752,32 @@ function AskClientInner() {
     }
   };
 
-  // Save session
+  // Save session with confirmation feedback & deduplication
   const saveSession = useCallback(() => {
     if (messages.length === 0) return;
     const title = messages.find(m => m.role === 'user')?.content.slice(0, 50) ?? 'Academic Session';
-    const session: SavedSession = {
-      id: uid(),
-      title,
-      examType,
-      savedAt: new Date().toISOString(),
-      messages: messages.map(({ id, role, content }) => ({ id, role, content })),
-    };
-    const updated = [session, ...history];
-    setHistory(updated);
-    saveHistory(updated);
+    const serialized = messages.map(({ id, role, content }) => ({ id, role, content }));
+    const latest = history[0];
+    const isDuplicate =
+      latest &&
+      latest.title === title &&
+      latest.messages.length === serialized.length &&
+      latest.messages[latest.messages.length - 1]?.content === serialized[serialized.length - 1]?.content;
+
+    if (!isDuplicate) {
+      const session: SavedSession = {
+        id: uid(),
+        title,
+        examType,
+        savedAt: new Date().toISOString(),
+        messages: serialized,
+      };
+      const updated = [session, ...history];
+      setHistory(updated);
+      saveHistory(updated);
+    }
+    setSessionSaved(true);
+    setTimeout(() => setSessionSaved(false), 2000);
   }, [messages, history, examType]);
 
   // Load session
@@ -675,6 +788,9 @@ function AskClientInner() {
       setShowHistory(false);
     }
     setError('');
+    setTimeout(() => {
+      chatBodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    }, 30);
   }, []);
 
   // Delete session
@@ -691,6 +807,8 @@ function AskClientInner() {
     setMessages([]);
     setError('');
     setStreamingContent('');
+    setShowScrollBottom(false);
+    chatBodyRef.current?.scrollTo({ top: 0 });
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
       setSpeakingMsgId(null);
@@ -705,6 +823,156 @@ function AskClientInner() {
 
   const lastAiId = [...messages].reverse().find(m => m.role === 'assistant')?.id;
   const hasMessages = messages.length > 0 || isStreaming;
+
+  const renderAcademicBody = (rawContent: string, msgId?: string, showTyping = false) => {
+    const clean = stripThinkingTags(rawContent);
+    if (!clean) {
+      return (
+        <div className={styles.thinkingBar}>
+          <div className={styles.thinkingPulse}>
+            <span />
+            <span />
+            <span />
+          </div>
+          <span className={styles.thinkingText}>
+            Verifying steps and formatting equations…
+          </span>
+        </div>
+      );
+    }
+
+    const sections = parseAcademicSections(clean);
+    const cursorHtml = showTyping ? `<span class="${styles.typingCursor}"></span>` : '';
+
+    if (sections.unstructured) {
+      return (
+        <div
+          className={styles.markdownBody}
+          dangerouslySetInnerHTML={{
+            __html: renderCleanMarkdown(sections.unstructured) + cursorHtml,
+          }}
+        />
+      );
+    }
+
+    const lastKey = sections.takeaway
+      ? 'takeaway'
+      : sections.finalAnswer
+      ? 'finalAnswer'
+      : sections.solution
+      ? 'solution'
+      : sections.concept
+      ? 'concept'
+      : 'topic';
+
+    return (
+      <>
+        {sections.topic && (
+          <div className={styles.topicCard}>
+            <div className={styles.topicCardLeft}>
+              <BookOpen size={14} style={{ flexShrink: 0 }} />
+              <div
+                className={styles.topicTitleHtml}
+                dangerouslySetInnerHTML={{
+                  __html: renderCleanMarkdown(sections.topic),
+                }}
+              />
+            </div>
+            <span className={styles.curriculumBadge}>Curriculum Aligned</span>
+          </div>
+        )}
+
+        {sections.concept && (
+          <div className={styles.conceptCard}>
+            <div className={styles.sectionHeader}>
+              <Lightbulb size={13} />
+              <span>Core Concept & Physical Intuition</span>
+            </div>
+            <div
+              className={styles.markdownBody}
+              dangerouslySetInnerHTML={{
+                __html:
+                  renderCleanMarkdown(sections.concept) +
+                  (lastKey === 'concept' ? cursorHtml : ''),
+              }}
+            />
+          </div>
+        )}
+
+        {sections.solution && (
+          <div className={styles.stepContainer}>
+            <div className={styles.stepHeader}>
+              <ListOrdered size={14} />
+              <span>Step-by-Step Derivation & Solution</span>
+            </div>
+            <div
+              className={styles.stepContent}
+              dangerouslySetInnerHTML={{
+                __html:
+                  renderCleanMarkdown(sections.solution) +
+                  (lastKey === 'solution' ? cursorHtml : ''),
+              }}
+            />
+          </div>
+        )}
+
+        {sections.finalAnswer && (
+          <div className={styles.finalAnswerCard}>
+            <div className={styles.finalAnswerHeader}>
+              <div className={styles.finalAnswerLabel}>
+                <CheckCircle2 size={14} />
+                <span>Final Answer</span>
+              </div>
+              {msgId && (
+                <button
+                  className={styles.cardActionBtn}
+                  onClick={() => copyToClipboard(sections.finalAnswer!, `ans_${msgId}`)}
+                  title="Copy Result"
+                >
+                  {copiedId === `ans_${msgId}` ? (
+                    <>
+                      <Check size={11} />
+                      <span>Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy size={11} />
+                      <span>Copy Result</span>
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+            <div
+              className={styles.finalAnswerBody}
+              dangerouslySetInnerHTML={{
+                __html:
+                  renderCleanMarkdown(sections.finalAnswer) +
+                  (lastKey === 'finalAnswer' ? cursorHtml : ''),
+              }}
+            />
+          </div>
+        )}
+
+        {sections.takeaway && (
+          <div className={styles.takeawayCard}>
+            <div className={styles.takeawayHeader}>
+              <Compass size={13} />
+              <span>Exam Technique & Key Takeaway</span>
+            </div>
+            <div
+              className={styles.markdownBody}
+              dangerouslySetInnerHTML={{
+                __html:
+                  renderCleanMarkdown(sections.takeaway) +
+                  (lastKey === 'takeaway' ? cursorHtml : ''),
+              }}
+            />
+          </div>
+        )}
+      </>
+    );
+  };
 
   return (
     <div className={`${styles.page} ${isFocusMode ? styles.focusMode : ''}`}>
@@ -812,7 +1080,7 @@ function AskClientInner() {
               <span className={styles.statusIndicator}>
                 <span className={styles.liveDot} />
                 <Zap size={11} />
-                <span>Qwen 3.8 AI Core</span>
+                <span>Live AI Tutor</span>
               </span>
             </div>
           </div>
@@ -820,16 +1088,22 @@ function AskClientInner() {
           <div className={styles.topBarRight}>
             {hasMessages && (
               <>
-                <button className={styles.iconButton} onClick={printSolution} title="Print Solution PDF">
+                <button className={styles.iconButton} onClick={printSolution} title="Print Solution PDF" aria-label="Print Solution PDF">
                   <Printer size={14} />
                 </button>
-                <button className={styles.iconButton} onClick={saveSession} title="Bookmark Session">
-                  <Bookmark size={14} />
+                <button
+                  className={`${styles.iconButton} ${sessionSaved ? styles.iconButtonActive : ''}`}
+                  onClick={saveSession}
+                  title={sessionSaved ? 'Saved to Study Vault' : 'Bookmark Session'}
+                  aria-label="Bookmark Session"
+                >
+                  {sessionSaved ? <Check size={14} /> : <Bookmark size={14} />}
                 </button>
                 <button
                   className={`${styles.iconButton} ${styles.iconButtonDanger}`}
                   onClick={clearChat}
                   title="Clear Conversation"
+                  aria-label="Clear Conversation"
                 >
                   <Trash2 size={14} />
                 </button>
@@ -839,22 +1113,38 @@ function AskClientInner() {
               className={`${styles.iconButton} ${isFocusMode ? styles.iconButtonActive : ''}`}
               onClick={() => setIsFocusMode(v => !v)}
               title={isFocusMode ? 'Exit Focus Mode' : 'Focus Mode'}
+              aria-label={isFocusMode ? 'Exit Focus Mode' : 'Focus Mode'}
             >
               {isFocusMode ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
             </button>
             <button
+              ref={settingsBtnRef}
               className={`${styles.iconButton} ${showSettings ? styles.iconButtonActive : ''}`}
               onClick={() => setShowSettings(v => !v)}
               title="Curriculum Settings"
+              aria-label="Curriculum Settings"
+              aria-expanded={showSettings}
             >
               <SlidersHorizontal size={14} />
             </button>
+            <ThemeToggle variant="monochrome" className={styles.topBarThemeToggle} />
           </div>
         </header>
 
         {/* Settings Flyout Panel */}
         {showSettings && (
-          <div className={styles.settingsDrawer}>
+          <div ref={settingsRef} className={styles.settingsDrawer} role="dialog" aria-label="Curriculum Settings">
+            <div className={styles.settingsHeaderRow}>
+              <span className={styles.settingsTitle}>Tutor Preferences</span>
+              <button
+                type="button"
+                className={styles.settingsCloseBtn}
+                onClick={() => setShowSettings(false)}
+                aria-label="Close settings"
+              >
+                <X size={14} />
+              </button>
+            </div>
             <div className={styles.settingsSection}>
               <label className={styles.settingsLabel}>
                 <GraduationCap size={13} /> Class Level
@@ -952,7 +1242,11 @@ function AskClientInner() {
         )}
 
         {/* Chat Body */}
-        <div className={styles.chatBody}>
+        <div
+          ref={chatBodyRef}
+          className={styles.chatBody}
+          onScroll={updateScrollBottomVisibility}
+        >
           {!hasMessages ? (
             /* ==========================================================
                EMPTY STATE: MINIMAL & CLEAN
@@ -1007,281 +1301,187 @@ function AskClientInner() {
                MESSAGE STREAM & THREAD
                ========================================================== */
             <div className={styles.messageList}>
-              {messages.map(msg => (
-                <div key={msg.id} className={msg.role === 'user' ? styles.userRow : styles.aiRow}>
-                  {msg.role === 'user' ? (
-                    <div className={styles.userCard}>
-                      <p className={styles.userText}>{msg.content}</p>
-                      <div className={styles.userMeta}>
-                        <span>
-                          {msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </span>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className={styles.aiResponseCard}>
-                      {/* Card Header */}
-                      <div className={styles.aiCardHeader}>
-                        <div className={styles.aiCardHeaderLeft}>
-                          <Bot size={14} color="var(--ai-accent)" />
-                          <span>Academic Solution</span>
+              {(() => {
+                const lastUserIndex = messages.reduce((acc, m, idx) => (m.role === 'user' ? idx : acc), -1);
+                return messages.map((msg, idx) => (
+                  <div
+                    key={msg.id}
+                    ref={idx === lastUserIndex ? latestUserRowRef : undefined}
+                    className={msg.role === 'user' ? styles.userRow : styles.aiRow}
+                  >
+                    {msg.role === 'user' ? (
+                      <div className={styles.userCard}>
+                        <p className={styles.userText}>{msg.content}</p>
+                        <div className={styles.userMeta}>
+                          <span>
+                            {msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </span>
                         </div>
-                        <div className={styles.aiCardHeaderRight}>
-                          {speakingMsgId === msg.id && (
-                            <div className={styles.audioPlayerRow}>
-                              <div className={styles.soundwave}>
-                                <span />
-                                <span />
-                                <span />
-                                <span />
+                      </div>
+                    ) : (
+                      <div className={styles.aiResponseCard}>
+                        {/* Card Header */}
+                        <div className={styles.aiCardHeader}>
+                          <div className={styles.aiCardHeaderLeft}>
+                            <Bot size={14} color="var(--ai-accent)" />
+                            <span>Academic Solution</span>
+                          </div>
+                          <div className={styles.aiCardHeaderRight}>
+                            {speakingMsgId === msg.id && (
+                              <div className={styles.audioPlayerRow}>
+                                <div className={styles.soundwave}>
+                                  <span />
+                                  <span />
+                                  <span />
+                                  <span />
+                                </div>
+                                <select
+                                  className={styles.speedSelector}
+                                  value={speechRate}
+                                  onChange={e => {
+                                    const r = parseFloat(e.target.value);
+                                    setSpeechRate(r);
+                                    toggleSpeech(msg.content, msg.id, r);
+                                  }}
+                                >
+                                  <option value="1.0">1.0x</option>
+                                  <option value="1.25">1.25x</option>
+                                  <option value="1.5">1.5x</option>
+                                </select>
                               </div>
-                              <select
-                                className={styles.speedSelector}
-                                value={speechRate}
-                                onChange={e => {
-                                  const r = parseFloat(e.target.value);
-                                  setSpeechRate(r);
-                                  toggleSpeech(msg.content, msg.id, r);
-                                }}
-                              >
-                                <option value="1.0">1.0x</option>
-                                <option value="1.25">1.25x</option>
-                                <option value="1.5">1.5x</option>
-                              </select>
-                            </div>
-                          )}
-
-                          <button
-                            className={`${styles.cardActionBtn} ${speakingMsgId === msg.id ? styles.cardActionBtnActive : ''}`}
-                            onClick={() => toggleSpeech(msg.content, msg.id)}
-                            title={speakingMsgId === msg.id ? 'Stop Speech' : 'Listen'}
-                          >
-                            {speakingMsgId === msg.id ? (
-                              <>
-                                <VolumeX size={12} />
-                                <span>Stop</span>
-                              </>
-                            ) : (
-                              <>
-                                <Volume2 size={12} />
-                                <span>Listen</span>
-                              </>
                             )}
-                          </button>
 
-                          <button
-                            className={styles.cardActionBtn}
-                            onClick={() => copyToClipboard(msg.content, msg.id)}
-                            title="Copy Solution"
-                          >
-                            {copiedId === msg.id ? (
-                              <>
-                                <Check size={12} />
-                                <span>Copied</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy size={12} />
-                                <span>Copy</span>
-                              </>
-                            )}
-                          </button>
+                            <button
+                              className={`${styles.cardActionBtn} ${speakingMsgId === msg.id ? styles.cardActionBtnActive : ''}`}
+                              onClick={() => toggleSpeech(msg.content, msg.id)}
+                              title={speakingMsgId === msg.id ? 'Stop Speech' : 'Listen'}
+                            >
+                              {speakingMsgId === msg.id ? (
+                                <>
+                                  <VolumeX size={12} />
+                                  <span>Stop</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Volume2 size={12} />
+                                  <span>Listen</span>
+                                </>
+                              )}
+                            </button>
 
-                          {msg.id === lastAiId && (
                             <button
                               className={styles.cardActionBtn}
-                              onClick={regenerate}
-                              disabled={isStreaming}
-                              title="Regenerate"
+                              onClick={() => copyToClipboard(msg.content, msg.id)}
+                              title="Copy Solution"
                             >
-                              <RotateCcw size={12} />
-                              <span>Retry</span>
+                              {copiedId === msg.id ? (
+                                <>
+                                  <Check size={12} />
+                                  <span>Copied</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy size={12} />
+                                  <span>Copy</span>
+                                </>
+                              )}
                             </button>
-                          )}
+
+                            {msg.id === lastAiId && (
+                              <button
+                                className={styles.cardActionBtn}
+                                onClick={regenerate}
+                                disabled={isStreaming}
+                                title="Regenerate"
+                              >
+                                <RotateCcw size={12} />
+                                <span>Retry</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Structured Academic Body */}
+                        <div className={styles.aiCardBody}>
+                          {renderAcademicBody(msg.content, msg.id, false)}
+
+                          {/* Smart Follow-Up Chips */}
+                          <div className={styles.followUpSection}>
+                            <span className={styles.followUpLabel}>Follow-up:</span>
+                            <button
+                              type="button"
+                              disabled={isStreaming}
+                              className={styles.followUpChip}
+                              onClick={() =>
+                                sendMessage('Explain this concept in simpler terms with an intuitive real-life example.')
+                              }
+                            >
+                              <SlidersHorizontal size={11} />
+                              <span>Simplify Explanation</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isStreaming}
+                              className={styles.followUpChip}
+                              onClick={() =>
+                                sendMessage('Provide a related practice question with complete numerical solution.')
+                              }
+                            >
+                              <HelpCircle size={11} />
+                              <span>Practice Problem</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isStreaming}
+                              className={styles.followUpChip}
+                              onClick={() =>
+                                sendMessage('What are the most common exam traps or mistakes students make in this topic?')
+                              }
+                            >
+                              <Compass size={11} />
+                              <span>Common Exam Traps</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isStreaming}
+                              className={styles.followUpChip}
+                              onClick={() =>
+                                sendMessage('Explain this entire derivation in Hinglish with simple terms.')
+                              }
+                            >
+                              <BookOpen size={11} />
+                              <span>Explain in Hinglish</span>
+                            </button>
+                          </div>
                         </div>
                       </div>
+                    )}
+                  </div>
+                ));
+              })()}
 
-                      {/* Structured Academic Body */}
-                      <div className={styles.aiCardBody}>
-                        {(() => {
-                          const sections = parseAcademicSections(msg.content);
-
-                          if (sections.unstructured) {
-                            return (
-                              <div
-                                className={styles.markdownBody}
-                                dangerouslySetInnerHTML={{
-                                  __html: renderCleanMarkdown(sections.unstructured),
-                                }}
-                              />
-                            );
-                          }
-
-                          return (
-                            <>
-                              {/* 1. Topic */}
-                              {sections.topic && (
-                                <div className={styles.topicCard}>
-                                  <div className={styles.topicCardLeft}>
-                                    <BookOpen size={14} style={{ flexShrink: 0 }} />
-                                    <span>{sections.topic}</span>
-                                  </div>
-                                  <span className={styles.curriculumBadge}>Curriculum Aligned</span>
-                                </div>
-                              )}
-
-                              {/* 2. Core Concept */}
-                              {sections.concept && (
-                                <div className={styles.conceptCard}>
-                                  <div className={styles.sectionHeader}>
-                                    <Lightbulb size={13} />
-                                    <span>Core Concept & Physical Intuition</span>
-                                  </div>
-                                  <div
-                                    className={styles.markdownBody}
-                                    dangerouslySetInnerHTML={{
-                                      __html: renderCleanMarkdown(sections.concept),
-                                    }}
-                                  />
-                                </div>
-                              )}
-
-                              {/* 3. Step-by-Step Solution */}
-                              {sections.solution && (
-                                <div className={styles.stepContainer}>
-                                  <div className={styles.stepHeader}>
-                                    <ListOrdered size={14} />
-                                    <span>Step-by-Step Derivation & Solution</span>
-                                  </div>
-                                  <div
-                                    className={styles.stepContent}
-                                    dangerouslySetInnerHTML={{
-                                      __html: renderCleanMarkdown(sections.solution),
-                                    }}
-                                  />
-                                </div>
-                              )}
-
-                              {/* 4. Final Answer */}
-                              {sections.finalAnswer && (
-                                <div className={styles.finalAnswerCard}>
-                                  <div className={styles.finalAnswerHeader}>
-                                    <div className={styles.finalAnswerLabel}>
-                                      <CheckCircle2 size={14} />
-                                      <span>Final Answer</span>
-                                    </div>
-                                    <button
-                                      className={styles.cardActionBtn}
-                                      onClick={() => copyToClipboard(sections.finalAnswer!, `ans_${msg.id}`)}
-                                      title="Copy Result"
-                                    >
-                                      {copiedId === `ans_${msg.id}` ? (
-                                        <>
-                                          <Check size={11} />
-                                          <span>Copied</span>
-                                        </>
-                                      ) : (
-                                        <>
-                                          <Copy size={11} />
-                                          <span>Copy Result</span>
-                                        </>
-                                      )}
-                                    </button>
-                                  </div>
-                                  <div
-                                    className={styles.finalAnswerBody}
-                                    dangerouslySetInnerHTML={{
-                                      __html: renderCleanMarkdown(sections.finalAnswer),
-                                    }}
-                                  />
-                                </div>
-                              )}
-
-                              {/* 5. Key Takeaway */}
-                              {sections.takeaway && (
-                                <div className={styles.takeawayCard}>
-                                  <div className={styles.takeawayHeader}>
-                                    <Compass size={13} />
-                                    <span>Exam Technique & Key Takeaway</span>
-                                  </div>
-                                  <div
-                                    className={styles.markdownBody}
-                                    dangerouslySetInnerHTML={{
-                                      __html: renderCleanMarkdown(sections.takeaway),
-                                    }}
-                                  />
-                                </div>
-                              )}
-                            </>
-                          );
-                        })()}
-
-                        {/* Smart Follow-Up Chips */}
-                        <div className={styles.followUpSection}>
-                          <span className={styles.followUpLabel}>Follow-up:</span>
-                          <button
-                            className={styles.followUpChip}
-                            onClick={() =>
-                              sendMessage('Explain this concept in simpler terms with an intuitive real-life example.')
-                            }
-                          >
-                            <SlidersHorizontal size={11} />
-                            <span>Simplify Explanation</span>
-                          </button>
-                          <button
-                            className={styles.followUpChip}
-                            onClick={() =>
-                              sendMessage('Provide a related practice question with complete numerical solution.')
-                            }
-                          >
-                            <HelpCircle size={11} />
-                            <span>Practice Problem</span>
-                          </button>
-                          <button
-                            className={styles.followUpChip}
-                            onClick={() =>
-                              sendMessage('What are the most common exam traps or mistakes students make in this topic?')
-                            }
-                          >
-                            <Compass size={11} />
-                            <span>Common Exam Traps</span>
-                          </button>
-                          <button
-                            className={styles.followUpChip}
-                            onClick={() =>
-                              sendMessage('Explain this entire derivation in Hinglish with simple terms.')
-                            }
-                          >
-                            <BookOpen size={11} />
-                            <span>Explain in Hinglish</span>
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))}
-
-              {/* Real-Time Streaming Card */}
+              {/* Real-Time Streaming Card (uses same structured academic cards live!) */}
               {isStreaming && (
                 <div className={styles.aiRow}>
                   <div className={styles.aiResponseCard}>
                     <div className={styles.aiCardHeader}>
                       <div className={styles.aiCardHeaderLeft}>
                         <Bot size={14} color="var(--ai-accent)" />
-                        <span>Formulating Solution...</span>
+                        <span>Formulating Solution…</span>
                       </div>
+                      <button
+                        type="button"
+                        onClick={stopGeneration}
+                        className={styles.cardActionBtn}
+                        title="Stop generating"
+                      >
+                        <Square size={10} />
+                        <span>Stop</span>
+                      </button>
                     </div>
                     <div className={styles.aiCardBody}>
                       {streamingContent ? (
-                        <div
-                          className={styles.markdownBody}
-                          dangerouslySetInnerHTML={{
-                            __html:
-                              renderCleanMarkdown(streamingContent) +
-                              `<span class="${styles.typingCursor}"></span>`,
-                          }}
-                        />
+                        renderAcademicBody(streamingContent, undefined, true)
                       ) : (
                         <div className={styles.thinkingBar}>
                           <div className={styles.thinkingPulse}>
@@ -1302,14 +1502,33 @@ function AskClientInner() {
               {error && (
                 <div className={styles.errorCard}>
                   <AlertCircle size={15} />
-                  <span>{error}</span>
+                  <span style={{ flex: 1 }}>{error}</span>
+                  {messages.some(m => m.role === 'user') && !isStreaming && (
+                    <button type="button" onClick={regenerate} className={styles.errorRetryBtn}>
+                      <RotateCcw size={12} />
+                      <span>Retry</span>
+                    </button>
+                  )}
                 </div>
               )}
-
-              <div ref={chatEndRef} />
             </div>
           )}
         </div>
+
+        {/* Floating Jump-to-Bottom Button (when reading long derivation) */}
+        {hasMessages && showScrollBottom && (
+          <div className={styles.scrollBottomWrap}>
+            <button
+              type="button"
+              onClick={scrollToBottom}
+              className={styles.scrollBottomBtn}
+              aria-label="Jump to bottom of answer"
+            >
+              <ChevronDown size={14} />
+              <span>Jump to bottom</span>
+            </button>
+          </div>
+        )}
 
         {/* ==========================================================
             INPUT CONSOLE (CLEAN & INTEGRATED)

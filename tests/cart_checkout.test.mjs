@@ -1,5 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 
 // ─── 1. Cart Business Logic Helpers ──────────────────────────────────────────
 
@@ -223,5 +225,30 @@ describe('Cart, Checkout & Pricing Validation Suite', () => {
     const call3 = grantAccess('user-1', 'course-2');
     assert.equal(call3.granted, false);
     assert.equal(existingEntitlements.size, 2);
+  });
+
+  test('discount percentage clamps paid items below 100% and aligns card action buttons', () => {
+    const calcDiscount = (price, originalPrice) => {
+      if (typeof originalPrice !== 'number' || !Number.isFinite(originalPrice) || originalPrice <= price) return 0;
+      if (price <= 0) return 100;
+      return Math.max(1, Math.min(99, Math.floor(((originalPrice - price) / originalPrice) * 100)));
+    };
+
+    assert.equal(calcDiscount(1, 455), 99);
+    assert.equal(calcDiscount(1, 499), 99);
+    assert.equal(calcDiscount(9, 499), 98);
+    assert.equal(calcDiscount(99, 999), 90);
+    assert.equal(calcDiscount(0, 499), 100);
+    assert.equal(calcDiscount(199, 199), 0);
+
+    const utilsSrc = fs.readFileSync(path.resolve('src/lib/utils.ts'), 'utf8');
+    assert.ok(utilsSrc.includes('export function calculateDiscountPercent'), 'utils.ts exports calculateDiscountPercent');
+
+    const premiumClientSrc = fs.readFileSync(path.resolve('src/app/premium/PremiumClient.tsx'), 'utf8');
+    assert.ok(premiumClientSrc.includes('calculateDiscountPercent'), 'PremiumClient uses calculateDiscountPercent');
+    assert.ok(!premiumClientSrc.includes('cardPriceBadge'), 'PremiumClient does not render duplicate price badge');
+
+    const addToCartSrc = fs.readFileSync(path.resolve('src/components/cart/AddToCartButton.tsx'), 'utf8');
+    assert.ok(addToCartSrc.includes('detailsLink} ${getSizeClass()}'), 'View Details link matches button size class');
   });
 });

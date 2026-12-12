@@ -17,9 +17,8 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
-import PWVideoPlayer from '@/components/video/PWVideoPlayer';
 import InteractionButtons from '@/components/InteractionButtons';
-import { handleDownload, getViewLink, getDownloadLink } from '@/lib/utils';
+import { handleDownload, getViewLink, getDownloadLink, getWatchLink } from '@/lib/utils';
 import { fetchPublicList, fetchStudentMe, getCachedStudentMe } from '@/lib/clientCache';
 import { recordStudyAction, saveLastActivity } from '@/lib/studyProgress';
 
@@ -45,16 +44,12 @@ interface ResourceItem {
 }
 
 function getSubjectColor(name: string) {
-  const n = (name || '').toLowerCase();
-  if (n.includes('math'))    return { color: 'var(--primary)', bg: 'color-mix(in srgb, var(--primary) 10%, transparent)' };
-  if (n.includes('science')) return { color: '#10b981', bg: 'rgba(16,185,129,0.1)' };
-  if (n.includes('english')) return { color: '#f59e0b', bg: 'rgba(245,158,11,0.1)' };
-  if (n.includes('social'))  return { color: '#ec4899', bg: 'rgba(236,72,153,0.1)' };
-  if (n.includes('hindi'))   return { color: '#f97316', bg: 'rgba(249,115,22,0.1)' };
-  if (n.includes('physics')) return { color: '#06b6d4', bg: 'rgba(6,182,212,0.1)' };
-  if (n.includes('chem'))    return { color: '#a855f7', bg: 'rgba(168,85,247,0.1)' };
-  if (n.includes('bio'))     return { color: '#84cc16', bg: 'rgba(132,204,22,0.1)' };
-  return { color: 'var(--primary)', bg: 'color-mix(in srgb, var(--primary) 10%, transparent)' };
+  void name;
+  return {
+    color: 'var(--accent-text)',
+    bg: 'var(--accent-soft)',
+    border: 'var(--accent-border)',
+  };
 }
 
 const getYoutubeId = (url: string) => {
@@ -88,7 +83,6 @@ export default function LibraryClient() {
   });
 
   const [subjectsList, setSubjectsList] = useState<{ id: string; name: string }[]>([]);
-  const [activeVideo, setActiveVideo] = useState<ResourceItem | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   // Check auth state for downloads & favorites
@@ -131,15 +125,15 @@ export default function LibraryClient() {
       .catch(() => {});
   }, [searchParams]);
 
-  const openLibraryVideo = (item: ResourceItem) => {
-    setActiveVideo(item);
+  const trackLibraryVideo = (item: ResourceItem) => {
+    const watchHref = getWatchLink({ id: item.id });
     recordStudyAction(20);
     saveLastActivity({
       type: 'VIDEO',
       id: item.id,
       title: item.title,
       subtitle: `${item.className} · ${item.subject}`,
-      href: `/library?type=videos&class=${encodeURIComponent(item.className)}`,
+      href: watchHref,
       className: item.className,
       subject: item.subject,
     });
@@ -426,7 +420,7 @@ export default function LibraryClient() {
       ) : (
         <div className={styles.resourceGrid}>
           {displayItems.map((item) => {
-            const { color, bg } = getSubjectColor(item.subject);
+            const { color, bg, border } = getSubjectColor(item.subject);
             const displayClass = (item.className || '').toLowerCase().startsWith('class') || ['cuet', 'jee', 'neet'].includes((item.className || '').toLowerCase())
               ? item.className
               : `Class ${item.className}`;
@@ -443,14 +437,23 @@ export default function LibraryClient() {
             if (item.type === 'VIDEO') {
               const videoId = getYoutubeId(item.youtubeLink || '');
               const thumbUrl = videoId ? `https://img.youtube.com/vi/${videoId}/hqdefault.jpg` : null;
+              const watchHref = getWatchLink({ id: item.id });
+              const notesHref = item.pdfUrl
+                ? (() => {
+                    const base = getViewLink(item.pdfUrl);
+                    return base.startsWith('/view') ? `${base}&title=${encodeURIComponent(`${item.title} - Notes`)}` : base;
+                  })()
+                : null;
 
               return (
                 <div key={`${item.type}-${item.id}`} className={styles.videoCard}>
-                  {/* Interactive High-Def Video Thumbnail with Play Overlay */}
-                  <div
+                  {/* Interactive High-Def Video Thumbnail linking to dedicated Video Player page */}
+                  <Link
+                    href={watchHref}
+                    onClick={() => trackLibraryVideo(item)}
                     className={styles.thumbnailContainer}
-                    onClick={() => openLibraryVideo(item)}
-                    title={`Play "${item.title}" in Theater Player`}
+                    style={{ display: 'block', textDecoration: 'none' }}
+                    title={`Watch "${item.title}"`}
                   >
                     {thumbUrl ? (
                       <img
@@ -461,7 +464,7 @@ export default function LibraryClient() {
                       />
                     ) : (
                       <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(135deg, var(--surface-card) 0%, var(--surface) 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <Play size={36} color="var(--primary)" />
+                        <Play size={36} color="var(--accent-text)" />
                       </div>
                     )}
 
@@ -481,17 +484,21 @@ export default function LibraryClient() {
                       <Sparkles size={10} />
                       <span>Watch</span>
                     </div>
-                  </div>
+                  </Link>
 
                   <div className={styles.cardBody}>
                     <div>
                       <h3
-                        onClick={() => openLibraryVideo(item)}
                         className={styles.cardTitle}
                         title={item.title}
-                        style={{ cursor: 'pointer' }}
                       >
-                        {item.title}
+                        <Link
+                          href={watchHref}
+                          onClick={() => trackLibraryVideo(item)}
+                          style={{ color: 'inherit', textDecoration: 'none' }}
+                        >
+                          {item.title}
+                        </Link>
                       </h3>
 
                       <div className={styles.cardBadges} style={{ marginBottom: '0.65rem' }}>
@@ -519,23 +526,34 @@ export default function LibraryClient() {
                       </div>
 
                       <div className={styles.cardActions}>
-                        <button
-                          onClick={() => openLibraryVideo(item)}
+                        <Link
+                          href={watchHref}
+                          onClick={() => trackLibraryVideo(item)}
                           className={styles.btnDownload}
                           aria-label={`Watch ${item.title}`}
                         >
                           <Play size={12} fill="currentColor" /> Watch
-                        </button>
-                        {item.pdfUrl && (
-                          <a
-                            href={item.pdfUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={styles.btnView}
-                            aria-label={`Notes PDF for ${item.title}`}
-                          >
-                            <FileText size={12} /> Notes PDF
-                          </a>
+                        </Link>
+                        {notesHref && (
+                          notesHref.startsWith('/view') ? (
+                            <Link
+                              href={notesHref}
+                              className={styles.btnView}
+                              aria-label={`Notes PDF for ${item.title}`}
+                            >
+                              <FileText size={12} /> Notes PDF
+                            </Link>
+                          ) : (
+                            <a
+                              href={notesHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={styles.btnView}
+                              aria-label={`Notes PDF for ${item.title}`}
+                            >
+                              <FileText size={12} /> Notes PDF
+                            </a>
+                          )
                         )}
                       </div>
                     </div>
@@ -552,7 +570,7 @@ export default function LibraryClient() {
                     style={{
                       color,
                       background: bg,
-                      borderColor: `color-mix(in srgb, ${color} 30%, transparent)`,
+                      borderColor: border,
                     }}
                   >
                     {item.type === 'PAPER' && <FileText size={16} />}
@@ -727,68 +745,6 @@ export default function LibraryClient() {
         </div>
       )}
 
-      {/* PW Video Player Modal for Library Videos */}
-      {activeVideo && activeVideo.youtubeLink && (
-        <div className={styles.modalBackdrop} onClick={() => setActiveVideo(null)}>
-          <div className={styles.modalDialog} onClick={(e) => e.stopPropagation()}>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '1rem 1.5rem',
-                borderBottom: '1px solid rgba(255,255,255,0.08)',
-                background: '#111114',
-              }}
-            >
-              <div>
-                <span
-                  style={{
-                    fontSize: '0.72rem',
-                    color: '#fb923c',
-                    fontWeight: 700,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.5px',
-                  }}
-                >
-                  {activeVideo.className} · {activeVideo.subject}
-                </span>
-                <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#fff', marginTop: '2px' }}>
-                  {activeVideo.title}
-                </h3>
-              </div>
-              <button
-                onClick={() => setActiveVideo(null)}
-                style={{
-                  background: 'rgba(255,255,255,0.08)',
-                  border: '1px solid rgba(255,255,255,0.12)',
-                  color: '#fff',
-                  width: 32,
-                  height: 32,
-                  borderRadius: 8,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                }}
-              >
-                <X size={15} />
-              </button>
-            </div>
-
-            <div style={{ width: '100%', background: '#000' }}>
-              <PWVideoPlayer
-                youtubeUrl={activeVideo.youtubeLink}
-                title={activeVideo.title}
-                subtitle={`${activeVideo.className} · ${activeVideo.subject}`}
-                pdfNotesUrl={activeVideo.pdfUrl}
-                autoPlay={true}
-                onBack={() => setActiveVideo(null)}
-              />
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

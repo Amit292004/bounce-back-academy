@@ -12,22 +12,25 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<Theme>('dark'); // Default to dark as per original design
+  const [theme, setTheme] = useState<Theme>('dark');
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    // Check local storage on mount
-    const storedTheme = localStorage.getItem('bba-theme') as Theme;
-    if (storedTheme === 'light' || storedTheme === 'dark') {
-      setTheme(storedTheme);
-    }
-    setMounted(true);
+    const rafId = requestAnimationFrame(() => {
+      const storedTheme = localStorage.getItem('bba-theme') as Theme | null;
+      if (storedTheme === 'light' || storedTheme === 'dark') {
+        setTheme(storedTheme);
+      }
+      setMounted(true);
+    });
+    return () => cancelAnimationFrame(rafId);
   }, []);
 
   useEffect(() => {
     if (!mounted) return;
     const root = document.documentElement;
     root.classList.add('theme-switching');
+    root.setAttribute('data-theme', theme);
 
     if (theme === 'dark') {
       root.classList.add('dark');
@@ -37,7 +40,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       root.classList.add('light');
     }
 
-    // Flush synchronous style update so colors/backgrounds swap atomically without mid-fade contrast glitches
     void root.offsetHeight;
     requestAnimationFrame(() => {
       root.classList.remove('theme-switching');
@@ -50,8 +52,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setTheme(prev => (prev === 'dark' ? 'light' : 'dark'));
   };
 
-  // Prevent flash by not rendering children until mounted (or render with default, we rely on a script in layout for no-flash, but for now this is fine since default is dark)
-  
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme }}>
       {children}

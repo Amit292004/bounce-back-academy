@@ -8,31 +8,25 @@ import {
   BookOpen, 
   Trophy, 
   Search, 
-  X, 
+  X,
   Eye, 
   Download, 
   Bookmark,
   Layers,
   Sparkles,
-  AlertCircle
 } from 'lucide-react';
 import InteractionButtons from '@/components/InteractionButtons';
-import PWVideoPlayer from '@/components/video/PWVideoPlayer';
-import { getViewLink, getDownloadLink } from '@/lib/utils';
+import { getViewLink, getWatchLink } from '@/lib/utils';
 import { logger } from '@/lib/logger';
 import styles from './page.module.css';
 
 function getSubjectColor(name: string) {
-  const n = (name || '').toLowerCase();
-  if (n.includes('math'))    return { color: 'var(--primary)', bg: 'color-mix(in srgb, var(--primary) 10%, transparent)' };
-  if (n.includes('science')) return { color: '#10b981', bg: 'rgba(16,185,129,0.1)' };
-  if (n.includes('english')) return { color: '#f59e0b', bg: 'rgba(245,158,11,0.1)' };
-  if (n.includes('social'))  return { color: '#ec4899', bg: 'rgba(236,72,153,0.1)' };
-  if (n.includes('hindi'))   return { color: '#f97316', bg: 'rgba(249,115,22,0.1)' };
-  if (n.includes('physics')) return { color: '#06b6d4', bg: 'rgba(6,182,212,0.1)' };
-  if (n.includes('chem'))    return { color: '#a855f7', bg: 'rgba(168,85,247,0.1)' };
-  if (n.includes('bio'))     return { color: '#84cc16', bg: 'rgba(132,204,22,0.1)' };
-  return { color: 'var(--primary)', bg: 'color-mix(in srgb, var(--primary) 10%, transparent)' };
+  void name;
+  return {
+    color: 'var(--accent-text)',
+    bg: 'var(--accent-soft)',
+    border: 'var(--accent-border)',
+  };
 }
 
 export default function FavoritesPage() {
@@ -46,7 +40,6 @@ export default function FavoritesPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [activeTab, setActiveTab] = useState<'all' | 'videos' | 'notes' | 'papers' | 'quizzes'>('all');
   const [search, setSearch] = useState('');
-  const [selectedVideo, setSelectedVideo] = useState<any | null>(null);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -80,11 +73,6 @@ export default function FavoritesPage() {
     };
     fetchData();
   }, []);
-
-  const getYoutubeId = (url: string) => {
-    const match = url?.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([^&?/\s]{11})/);
-    return match ? match[1] : null;
-  };
 
   const videosCount = data.videos?.length || 0;
   const notesCount = data.notes?.length || 0;
@@ -299,7 +287,7 @@ export default function FavoritesPage() {
         ) : (
           displayItems.map(({ type, raw }) => {
             const subjectName = raw.subject?.name || (type === 'VIDEO' ? 'Lecture' : 'General');
-            const { color, bg } = getSubjectColor(subjectName);
+            const { color, bg, border } = getSubjectColor(subjectName);
             const displayClass = raw.className
               ? raw.className.toLowerCase().includes('class') || ['cuet', 'jee', 'neet'].includes(raw.className.toLowerCase())
                 ? raw.className
@@ -313,15 +301,22 @@ export default function FavoritesPage() {
                     <div
                       className={styles.cardIconBox}
                       style={{
-                        color: '#ef4444',
-                        background: 'rgba(239, 68, 68, 0.1)',
-                        borderColor: 'rgba(239, 68, 68, 0.25)',
+                        color: 'var(--track-cobalt-text)',
+                        background: 'var(--track-cobalt-soft)',
+                        borderColor: 'var(--track-cobalt-border)',
                       }}
                     >
                       <Play size={16} fill="currentColor" />
                     </div>
                     <div className={styles.cardBadges}>
-                      <span className={styles.cardTypeBadge} style={{ color: '#ef4444', borderColor: 'rgba(239, 68, 68, 0.25)', background: 'rgba(239, 68, 68, 0.08)' }}>
+                      <span
+                        className={styles.cardTypeBadge}
+                        style={{
+                          color: 'var(--track-cobalt-text)',
+                          borderColor: 'var(--track-cobalt-border)',
+                          background: 'var(--track-cobalt-soft)',
+                        }}
+                      >
                         Video
                       </span>
                       <span className={styles.cardBadge}>{displayClass}</span>
@@ -352,14 +347,14 @@ export default function FavoritesPage() {
                       />
                     </div>
                     <div className={styles.cardActions}>
-                      <button
-                        onClick={() => setSelectedVideo(raw)}
+                      <Link
+                        href={getWatchLink({ id: raw.id })}
                         className={styles.btnDownload}
                         style={{ flex: 1 }}
                         aria-label={`Watch ${raw.title}`}
                       >
                         <Play size={11} fill="currentColor" /> Watch Video
-                      </button>
+                      </Link>
                     </div>
                   </div>
                 </div>
@@ -374,15 +369,22 @@ export default function FavoritesPage() {
                     <div
                       className={styles.cardIconBox}
                       style={{
-                        color: '#0d9488',
-                        background: 'rgba(13, 148, 136, 0.1)',
-                        borderColor: 'rgba(13, 148, 136, 0.25)',
+                        color,
+                        background: bg,
+                        borderColor: border,
                       }}
                     >
                       <FileText size={16} />
                     </div>
                     <div className={styles.cardBadges}>
-                      <span className={styles.cardTypeBadge} style={{ color: '#0d9488', borderColor: 'rgba(13, 148, 136, 0.25)', background: 'rgba(13, 148, 136, 0.08)' }}>
+                      <span
+                        className={styles.cardTypeBadge}
+                        style={{
+                          color: 'var(--track-gold-text)',
+                          borderColor: 'var(--track-gold-border)',
+                          background: 'var(--track-gold-soft)',
+                        }}
+                      >
                         Note
                       </span>
                       <span className={styles.cardBadge}>{displayClass}</span>
@@ -443,13 +445,22 @@ export default function FavoritesPage() {
                       style={{
                         color,
                         background: bg,
-                        borderColor: `color-mix(in srgb, ${color} 30%, transparent)`,
+                        borderColor: border,
                       }}
                     >
                       <BookOpen size={16} />
                     </div>
                     <div className={styles.cardBadges}>
-                      <span className={styles.cardTypeBadge}>Paper</span>
+                      <span
+                        className={styles.cardTypeBadge}
+                        style={{
+                          color: 'var(--track-sage-text)',
+                          borderColor: 'var(--track-sage-border)',
+                          background: 'var(--track-sage-soft)',
+                        }}
+                      >
+                        Paper
+                      </span>
                       <span className={styles.cardBadge}>{displayClass}</span>
                       <span className={styles.cardBadge} style={{ color }}>{subjectName}</span>
                     </div>
@@ -508,15 +519,22 @@ export default function FavoritesPage() {
                     <div
                       className={styles.cardIconBox}
                       style={{
-                        color: '#f59e0b',
-                        background: 'rgba(245, 158, 11, 0.1)',
-                        borderColor: 'rgba(245, 158, 11, 0.25)',
+                        color,
+                        background: bg,
+                        borderColor: border,
                       }}
                     >
                       <Trophy size={16} />
                     </div>
                     <div className={styles.cardBadges}>
-                      <span className={styles.cardTypeBadge} style={{ color: '#f59e0b', borderColor: 'rgba(245, 158, 11, 0.25)', background: 'rgba(245, 158, 11, 0.08)' }}>
+                      <span
+                        className={styles.cardTypeBadge}
+                        style={{
+                          color: 'var(--track-amber-text)',
+                          borderColor: 'var(--track-amber-border)',
+                          background: 'var(--track-amber-soft)',
+                        }}
+                      >
                         Quiz
                       </span>
                       <span className={styles.cardBadge}>{displayClass}</span>
@@ -575,42 +593,6 @@ export default function FavoritesPage() {
         )}
       </div>
 
-      {/* 5. Video Player Modal */}
-      {selectedVideo && (
-        <div className={styles.modalBackdrop} onClick={() => setSelectedVideo(null)}>
-          <div className={styles.videoModal} onClick={e => e.stopPropagation()}>
-            <div className={styles.modalHeader}>
-              <div>
-                <span className={styles.modalEyebrow}>Now Playing</span>
-                <h3 className={styles.modalTitle}>{selectedVideo.title}</h3>
-              </div>
-              <button className={styles.modalClose} onClick={() => setSelectedVideo(null)} aria-label="Close video player">
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className={styles.videoEmbed}>
-              {getYoutubeId(selectedVideo.youtubeLink) ? (
-                <PWVideoPlayer
-                  youtubeUrl={selectedVideo.youtubeLink}
-                  title={selectedVideo.title}
-                  subtitle="Saved Favorite Lecture"
-                  autoPlay={true}
-                  onBack={() => setSelectedVideo(null)}
-                />
-              ) : (
-                <div className={styles.videoEmbedError}>
-                  <AlertCircle size={32} opacity={0.5} />
-                  <p>Video link is invalid or missing.</p>
-                  <a href={selectedVideo.youtubeLink} target="_blank" rel="noreferrer" className={styles.btnView} style={{ padding: '0.5rem 1rem' }}>
-                    Open in YouTube
-                  </a>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

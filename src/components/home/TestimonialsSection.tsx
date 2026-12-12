@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { X } from 'lucide-react';
+import { ArrowRight, X } from 'lucide-react';
 import styles from './TestimonialsSection.module.css';
 
 interface Review {
@@ -142,6 +142,7 @@ export default function TestimonialsSection() {
             strokeWidth="2.5" 
             strokeLinecap="round" 
             strokeLinejoin="round"
+            aria-hidden="true"
           >
             <path d="M12 20h9" />
             <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
@@ -155,9 +156,9 @@ export default function TestimonialsSection() {
         {displayed.map((r) => (
           <div key={r.id} className={styles.card}>
             {/* Stars */}
-            <div className={styles.stars}>
+            <div className={styles.stars} aria-label="5 out of 5 stars">
               {[1, 2, 3, 4, 5].map(star => (
-                <svg key={star} width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                <svg key={star} width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
                 </svg>
               ))}
@@ -190,7 +191,8 @@ export default function TestimonialsSection() {
       {reviews.length > 3 && (
         <div style={{ textAlign: 'center', marginTop: '3rem' }}>
           <Link href="/reviews" className={styles.viewAllBtn}>
-            View all {reviews.length} reviews →
+            <span>View all {reviews.length} reviews</span>
+            <ArrowRight size={14} aria-hidden="true" />
           </Link>
         </div>
       )}
@@ -226,10 +228,10 @@ export default function TestimonialsSection() {
                 <div style={{ marginBottom: '1.25rem', display: 'flex', justifyContent: 'center' }}>
                   <div style={{
                     width: '56px', height: '56px', borderRadius: '50%',
-                    background: 'rgba(16, 185, 129, 0.1)',
-                    border: '1px solid rgba(16, 185, 129, 0.2)',
+                    background: 'var(--status-study-soft)',
+                    border: '1px solid var(--status-study-border)',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    color: '#10b981', boxShadow: '0 0 20px rgba(16, 185, 129, 0.15)'
+                    color: 'var(--status-study)'
                   }}>
                     <svg 
                       width="24" 
@@ -240,6 +242,7 @@ export default function TestimonialsSection() {
                       strokeWidth="3" 
                       strokeLinecap="round" 
                       strokeLinejoin="round"
+                      aria-hidden="true"
                     >
                       <polyline points="20 6 9 17 4 12" />
                     </svg>
@@ -281,6 +284,7 @@ export default function TestimonialsSection() {
                     strokeLinecap="round" 
                     strokeLinejoin="round"
                     style={{ flexShrink: 0 }}
+                    aria-hidden="true"
                   >
                     <path d="M12 20h9" />
                     <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
@@ -294,8 +298,8 @@ export default function TestimonialsSection() {
                 <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                     <div>
-                      <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--secondary)', display: 'block', marginBottom: '0.35rem' }}>
-                        YOUR NAME *
+                      <label style={{ fontSize: '0.78rem', fontWeight: 500, color: 'var(--secondary)', display: 'block', marginBottom: '0.35rem' }}>
+                        Your name *
                       </label>
                       <input
                         required
@@ -311,8 +315,8 @@ export default function TestimonialsSection() {
                       />
                     </div>
                     <div>
-                      <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--secondary)', display: 'block', marginBottom: '0.35rem' }}>
-                        CLASS *
+                      <label style={{ fontSize: '0.78rem', fontWeight: 500, color: 'var(--secondary)', display: 'block', marginBottom: '0.35rem' }}>
+                        Class *
                       </label>
                       <select
                         value={form.className}
@@ -332,8 +336,8 @@ export default function TestimonialsSection() {
                   </div>
 
                   <div>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--secondary)', display: 'block', marginBottom: '0.35rem' }}>
-                      YOUR REVIEW *
+                    <label style={{ fontSize: '0.78rem', fontWeight: 500, color: 'var(--secondary)', display: 'block', marginBottom: '0.35rem' }}>
+                      Your review *
                     </label>
                     <textarea
                       required
@@ -352,8 +356,8 @@ export default function TestimonialsSection() {
                   </div>
 
                   <div>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--secondary)', display: 'block', marginBottom: '0.35rem' }}>
-                      YOUR SCORE (Optional)
+                    <label style={{ fontSize: '0.78rem', fontWeight: 500, color: 'var(--secondary)', display: 'block', marginBottom: '0.35rem' }}>
+                      Your score (optional)
                     </label>
                     <input
                       placeholder="e.g. 92%"
@@ -400,6 +404,7 @@ export default function TestimonialsSection() {
                           strokeWidth="2.5" 
                           strokeLinecap="round" 
                           strokeLinejoin="round"
+                          aria-hidden="true"
                         >
                           <line x1="22" y1="2" x2="11" y2="13" />
                           <polygon points="22 2 15 22 11 13 2 9 22 2" />

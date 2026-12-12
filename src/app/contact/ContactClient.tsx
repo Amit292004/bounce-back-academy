@@ -1,101 +1,199 @@
 "use client";
 
+import React, { useState } from 'react';
 import Image from 'next/image';
-import { FaPhoneAlt, FaEnvelope, FaWhatsapp, FaInstagram, FaTelegramPlane, FaYoutube, FaLinkedin } from 'react-icons/fa';
-import { ArrowUpRight, BookOpen } from 'lucide-react';
+import {
+  FaPhoneAlt,
+  FaEnvelope,
+  FaWhatsapp,
+  FaInstagram,
+  FaTelegramPlane,
+  FaYoutube,
+  FaLinkedin,
+} from 'react-icons/fa';
+import { ArrowUpRight, BookOpen, Copy, Check } from 'lucide-react';
 import styles from './page.module.css';
 
 export default function ContactClient() {
+  const [copiedField, setCopiedField] = useState<'phone' | 'email' | null>(null);
+
+  const handleCopy = async (value: string, field: 'phone' | 'email') => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedField(field);
+      setTimeout(() => {
+        setCopiedField((prev) => (prev === field ? null : prev));
+      }, 2000);
+    } catch {
+      // Clipboard unavailable in restricted contexts
+    }
+  };
+
   const socialLinks = [
-    { name: 'WhatsApp', desc: 'Direct chat for admissions & queries', url: 'https://wa.me/917628024274', icon: <FaWhatsapp />, color: '#25D366' },
-    { name: 'Instagram', desc: 'Study motivation & exam updates', url: 'https://www.instagram.com/bouncebackacdemy', icon: <FaInstagram />, color: '#E1306C' },
-    { name: 'Telegram', desc: 'Quick notes & direct updates', url: 'https://t.me/amit292004', icon: <FaTelegramPlane />, color: '#0088cc' },
-    { name: 'YouTube', desc: 'Free video lectures & NBSE tips', url: 'https://www.youtube.com/@BounceBackAcademy', icon: <FaYoutube />, color: '#FF0000' },
-    { name: 'LinkedIn', desc: 'Connect with Amit Sharma', url: 'https://www.linkedin.com/in/amit-sharma-142a26359/', icon: <FaLinkedin />, color: '#0077b5' },
+    {
+      name: 'WhatsApp',
+      desc: 'Direct chat for admissions & queries',
+      url: 'https://wa.me/917628024274',
+      icon: <FaWhatsapp />,
+      accentClass: styles.iconWhatsapp,
+    },
+    {
+      name: 'Instagram',
+      desc: 'Study motivation & exam updates',
+      url: 'https://www.instagram.com/bouncebackacdemy',
+      icon: <FaInstagram />,
+      accentClass: styles.iconInstagram,
+    },
+    {
+      name: 'Telegram',
+      desc: 'Quick notes & direct updates',
+      url: 'https://t.me/amit292004',
+      icon: <FaTelegramPlane />,
+      accentClass: styles.iconTelegram,
+    },
+    {
+      name: 'YouTube',
+      desc: 'Free video lectures & NBSE tips',
+      url: 'https://www.youtube.com/@BounceBackAcademy',
+      icon: <FaYoutube />,
+      accentClass: styles.iconYoutube,
+    },
+    {
+      name: 'LinkedIn',
+      desc: 'Connect with Amit Sharma',
+      url: 'https://www.linkedin.com/in/amit-sharma-142a26359/',
+      icon: <FaLinkedin />,
+      accentClass: styles.iconLinkedin,
+    },
   ];
 
   return (
     <div className={styles.container}>
-      {/* Page Header */}
-      <div className={styles.header}>
-        <div className={styles.eyebrow}>
-          <span className={styles.eyebrowDot} />
-          <span>Get in Touch</span>
-        </div>
+      <header className={styles.header}>
+        <span className={styles.kicker}>Support &amp; Admissions</span>
         <h1 className={styles.title}>Contact Us</h1>
         <p className={styles.subtitle}>
-          We&apos;d love to hear from you. Reach out directly for NBSE coaching inquiries, study resources, or support.
+          Reach out directly for NBSE coaching inquiries, study material guidance, or technical support.
         </p>
-      </div>
+      </header>
 
-      {/* Top Two-Column Grid */}
       <div className={styles.topGrid}>
-        {/* Left Column: Founder Profile & Note */}
         <div className={styles.leftCol}>
           <div className={styles.profileCard} itemScope itemType="https://schema.org/Person">
-            <div className={styles.profileImageContainer}>
-              <div className={styles.profileImageInner}>
+            <div className={styles.profileHeader}>
+              <div className={styles.profileImageContainer}>
                 <Image
                   src="/amit-sharma.jpg"
                   alt="Amit Sharma - Founder, Bounce Back Academy"
-                  width={120}
-                  height={120}
+                  width={96}
+                  height={96}
                   className={styles.profileImage}
                   itemProp="image"
                   priority
                 />
               </div>
+
+              <div className={styles.profileMeta}>
+                <h2 className={styles.profileName} itemProp="name">
+                  Amit Sharma
+                </h2>
+                <p className={styles.profileRole} itemProp="jobTitle">
+                  Founder, Bounce Back Academy
+                </p>
+                <span className={styles.profileBadge}>NBSE Classes 8–12 &amp; Competitive Prep</span>
+              </div>
             </div>
-            <h2 className={styles.profileName} itemProp="name">Amit Sharma</h2>
-            <p className={styles.profileRole} itemProp="jobTitle">Founder, Bounce Back Academy</p>
 
             <div className={styles.contactDetails}>
-              <a href="tel:7628024274" className={styles.contactPill} itemProp="telephone">
-                <FaPhoneAlt className={styles.phoneIcon} />
-                <span>7628024274</span>
-              </a>
-              <a href="mailto:bouncebackacademy.edu@gmail.com" className={styles.contactPill} itemProp="email">
-                <FaEnvelope className={styles.emailIcon} />
-                <span>bouncebackacademy.edu@gmail.com</span>
-              </a>
+              <div className={styles.contactActionRow}>
+                <a
+                  href="tel:+917628024274"
+                  className={styles.contactPill}
+                  itemProp="telephone"
+                >
+                  <span className={styles.contactIconBox}>
+                    <FaPhoneAlt size={14} aria-hidden="true" />
+                  </span>
+                  <span className={styles.contactInfoText}>
+                    <span className={styles.contactLabel}>Phone &amp; WhatsApp</span>
+                    <span className={styles.contactValue}>+91 7628024274</span>
+                  </span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => handleCopy('+91 7628024274', 'phone')}
+                  className={styles.copyBtn}
+                  aria-label="Copy phone number"
+                  title="Copy phone number"
+                >
+                  {copiedField === 'phone' ? <Check size={14} /> : <Copy size={14} />}
+                </button>
+              </div>
+
+              <div className={styles.contactActionRow}>
+                <a
+                  href="mailto:bouncebackacademy.edu@gmail.com"
+                  className={styles.contactPill}
+                  itemProp="email"
+                >
+                  <span className={styles.contactIconBox}>
+                    <FaEnvelope size={14} aria-hidden="true" />
+                  </span>
+                  <span className={styles.contactInfoText}>
+                    <span className={styles.contactLabel}>Official Email</span>
+                    <span className={styles.contactValue}>bouncebackacademy.edu@gmail.com</span>
+                  </span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => handleCopy('bouncebackacademy.edu@gmail.com', 'email')}
+                  className={styles.copyBtn}
+                  aria-label="Copy email address"
+                  title="Copy email address"
+                >
+                  {copiedField === 'email' ? <Check size={14} /> : <Copy size={14} />}
+                </button>
+              </div>
             </div>
           </div>
 
           <div className={styles.noteBanner}>
             <div className={styles.noteIcon}>
-              <BookOpen size={17} />
+              <BookOpen size={17} aria-hidden="true" />
             </div>
-            <p style={{ margin: 0 }}>
-              Online Classes available only for <span className={styles.highlightSubject}>Maths</span> and <span className={styles.highlightSubject}>Science</span> subjects.
+            <p className={styles.noteText}>
+              Online live classes are focused on <span className={styles.highlightSubject}>Mathematics</span> and{' '}
+              <span className={styles.highlightSubject}>Science</span> across NBSE board classes.
             </p>
           </div>
         </div>
 
-        {/* Right Column: Connect With Us */}
         <div className={styles.rightCol}>
           <div className={styles.panelCard}>
             <div className={styles.panelHeader}>
-              <h3 className={styles.panelTitle}>Connect With Us</h3>
-              <p className={styles.panelSub}>Follow our official channels or message us directly.</p>
+              <h2 className={styles.panelTitle}>Official Channels</h2>
+              <p className={styles.panelSub}>
+                Connect directly via messaging or follow our study feeds.
+              </p>
             </div>
 
             <div className={styles.socialList}>
-              {socialLinks.map((link, i) => (
+              {socialLinks.map((link) => (
                 <a
-                  key={i}
+                  key={link.name}
                   href={link.url}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={styles.socialItem}
                 >
-                  <div className={styles.socialIconWrapper} style={{ color: link.color }}>
+                  <div className={`${styles.socialIconWrapper} ${link.accentClass}`} aria-hidden="true">
                     {link.icon}
                   </div>
                   <div className={styles.socialInfo}>
                     <span className={styles.socialName}>{link.name}</span>
                     <span className={styles.socialHandle}>{link.desc}</span>
                   </div>
-                  <ArrowUpRight size={16} className={styles.socialArrow} />
+                  <ArrowUpRight size={16} className={styles.socialArrow} aria-hidden="true" />
                 </a>
               ))}
             </div>
@@ -103,42 +201,48 @@ export default function ContactClient() {
         </div>
       </div>
 
-      <div className={styles.sep} />
-
-      {/* FAQ Section */}
-      <section className={styles.faqSection}>
+      <section className={styles.faqSection} aria-labelledby="contact-faq-heading">
         <div className={styles.sectionHead}>
-          <div className={styles.eyebrow}>
-            <span className={styles.eyebrowDot} />
-            <span>Quick Answers</span>
-          </div>
-          <h3 className={styles.sectionTitle}>Frequently Asked Questions</h3>
-          <p className={styles.sectionSub}>Common details about admissions, classes, and reaching our team.</p>
+          <span className={styles.kicker}>Quick Answers</span>
+          <h2 id="contact-faq-heading" className={styles.sectionTitle}>
+            Frequently Asked Questions
+          </h2>
+          <p className={styles.sectionSub}>
+            Key details on reaching our team, tuition batches, and platform support.
+          </p>
         </div>
 
         <div className={styles.faqList}>
           <div className={styles.faqItem}>
-            <h4 className={styles.faqQuestion}>Who is the founder of Bounce Back Academy?</h4>
+            <h3 className={styles.faqQuestion}>Who is the founder of Bounce Back Academy?</h3>
             <p className={styles.faqAnswer}>
-              <strong>Amit Sharma</strong> is the Founder and Educator at Bounce Back Academy, delivering specialized NBSE coaching and study material for Classes 8 to 12.
+              <strong>Amit Sharma</strong> is the Founder and Educator at Bounce Back Academy, delivering specialized NBSE coaching and curated study resources for Classes 8 to 12.
             </p>
           </div>
           <div className={styles.faqItem}>
-            <h4 className={styles.faqQuestion}>What is the contact number of Amit Sharma (Founder)?</h4>
+            <h3 className={styles.faqQuestion}>What is the direct contact number?</h3>
             <p className={styles.faqAnswer}>
-              You can call or WhatsApp Amit Sharma directly at <a href="tel:7628024274" className={styles.textLink}>+91 7628024274</a> for inquiries and admissions.
+              You can call or message Amit Sharma directly on WhatsApp at{' '}
+              <a href="tel:+917628024274" className={styles.textLink}>
+                +91 7628024274
+              </a>{' '}
+              for admissions and general inquiries.
             </p>
           </div>
           <div className={styles.faqItem}>
-            <h4 className={styles.faqQuestion}>What is the official email address?</h4>
+            <h3 className={styles.faqQuestion}>What is the official support email address?</h3>
             <p className={styles.faqAnswer}>
-              You can email us at <a href="mailto:bouncebackacademy.edu@gmail.com" className={styles.textLink}>bouncebackacademy.edu@gmail.com</a>.
+              Send course inquiries, study requests, or feedback to{' '}
+              <a href="mailto:bouncebackacademy.edu@gmail.com" className={styles.textLink}>
+                bouncebackacademy.edu@gmail.com
+              </a>
+              .
             </p>
           </div>
           <div className={styles.faqItem}>
-            <h4 className={styles.faqQuestion}>What classes and subjects are taught?</h4>
+            <h3 className={styles.faqQuestion}>Which classes and subjects are covered?</h3>
             <p className={styles.faqAnswer}>
-              Online classes are conducted for <strong>Maths</strong> and <strong>Science</strong> for NBSE Classes 8, 9, 10, 11, and 12, along with exam preparation for JEE, NEET, and CUET.
+              Live online tuition focuses on <strong>Mathematics</strong> and <strong>Science</strong> for NBSE Classes 8–12, alongside self-paced notes, PYQs, and preparation resources for JEE, NEET, and CUET.
             </p>
           </div>
         </div>

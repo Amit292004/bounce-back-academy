@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Script from 'next/script';
 
 export const metadata: Metadata = {
   title: 'Amit Sharma (Founder) – Contact Bounce Back Academy',
@@ -122,14 +121,13 @@ export default function ContactLayout({
         },
       ],
     },
-  ]);
+  ]).replace(/</g, '\\u003c');
 
   return (
     <>
-      <Script
+      <script
         id="contact-json-ld"
         type="application/ld+json"
-        strategy="beforeInteractive"
         dangerouslySetInnerHTML={{ __html: contactJsonLd }}
       />
       {children}

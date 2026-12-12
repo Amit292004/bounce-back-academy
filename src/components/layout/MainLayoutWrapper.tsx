@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useEffect } from 'react';
+import React, { Suspense, useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import Navbar from './Navbar';
 import Footer from './Footer';
@@ -12,6 +12,7 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
   const pathname = usePathname();
   const isAdminRoute = pathname?.startsWith('/admin');
   const isAskRoute = pathname === '/ask' || pathname === '/ai-tutor';
+  const isWatchRoute = pathname === '/watch' || pathname?.startsWith('/watch/');
   const isAuthRoute =
     pathname === '/login' ||
     pathname === '/register' ||
@@ -20,7 +21,53 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
     pathname === '/reset-password';
   
   const hideLayout = isAdminRoute || isAskRoute || isAuthRoute;
-  const showGlobalBottomNav = !isAdminRoute && !isAuthRoute && !isAskRoute;
+  const hideChrome = hideLayout || isWatchRoute;
+  const showGlobalBottomNav = !isAdminRoute && !isAuthRoute && !isAskRoute && !isWatchRoute;
+  const prevPathnameRef = useRef(pathname);
+  const isPopStateRef = useRef(false);
+
+  useEffect(() => {
+    const markPopState = () => {
+      isPopStateRef.current = true;
+    };
+    const clearPopState = () => {
+      isPopStateRef.current = false;
+    };
+    window.addEventListener('popstate', markPopState, { passive: true });
+    window.addEventListener('hashchange', clearPopState, { passive: true });
+    document.addEventListener('click', clearPopState, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener('popstate', markPopState);
+      window.removeEventListener('hashchange', clearPopState);
+      document.removeEventListener('click', clearPopState, { capture: true });
+    };
+  }, []);
+
+  // Ensure route transitions open cleanly at y=0 instead of staying scrolled
+  // near the footer when streaming dynamic pages or server redirects settle.
+  useEffect(() => {
+    if (prevPathnameRef.current === pathname) return;
+    prevPathnameRef.current = pathname;
+
+    const isPop = isPopStateRef.current;
+    isPopStateRef.current = false;
+
+    if (isPop || window.location.hash) return;
+
+    const resetScrollTop = () => {
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+    };
+
+    resetScrollTop();
+    const rafId = window.requestAnimationFrame(() => {
+      if (!window.location.hash && window.scrollY > 0) {
+        resetScrollTop();
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [pathname]);
 
   useEffect(() => {
     // Generate or get session ID for real-time tracking
@@ -52,15 +99,15 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
       <Suspense fallback={null}>
         <RouteProgressBar />
       </Suspense>
-      {!hideLayout && <Navbar />}
+      {!hideChrome && <Navbar />}
       <main 
         className={showGlobalBottomNav ? "global-mobile-padded" : ""} 
         style={{ flex: 1, display: 'flex', flexDirection: 'column' }}
       >
         {children}
       </main>
-      {!hideLayout && <Footer />}
-      {!isAdminRoute && !isAuthRoute && <SignupReminder />}
+      {!hideChrome && <Footer />}
+      {!isAdminRoute && !isAuthRoute && !isWatchRoute && <SignupReminder />}
       {showGlobalBottomNav && <GlobalBottomNav />}
     </>
   );

@@ -8,93 +8,80 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.6rem;
+  gap: var(--space-xs);
   background: var(--foreground);
   color: var(--background);
-  padding: 0.65rem 1.5rem;
-  font-size: 0.82rem;
+  padding: var(--space-sm) var(--space-lg);
+  font-size: 0.84rem;
   font-weight: 500;
   z-index: 50;
 }
 
 .bannerIcon {
   flex-shrink: 0;
-  opacity: 0.7;
+  opacity: 0.78;
 }
 
-/* Separator */
+/* Separator: crisp 1px hairline */
 .sep {
   width: 100%;
-  max-width: 960px;
+  max-width: calc(var(--container-max) - (var(--container-gutter) * 2));
   height: 1px;
-  margin: 1.75rem auto;
+  margin: var(--space-lg) auto;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.04) 15%,
-    rgba(255, 255, 255, 0.30) 50%,
-    rgba(255, 255, 255, 0.04) 85%,
+    var(--surface-divider-fade) 15%,
+    var(--surface-hairline) 50%,
+    var(--surface-divider-fade) 85%,
     transparent 100%
   );
-  box-shadow: 0 0 10px rgba(255, 255, 255, 0.08);
-}
-
-:global(.light) .sep {
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(0, 0, 0, 0.03) 15%,
-    rgba(0, 0, 0, 0.20) 50%,
-    rgba(0, 0, 0, 0.03) 85%,
-    transparent 100%
-  );
-  box-shadow: none;
 }
 
 @media (max-width: 768px) {
   .sep {
-    max-width: calc(100% - 2.5rem);
-    margin: 1.5rem auto;
+    max-width: calc(100% - (var(--container-gutter) * 2));
+    margin: var(--space-lg) auto;
   }
 }
 
 /* ── Section shared ── */
 .sectionHead {
-  margin-bottom: 2.75rem;
+  margin-bottom: var(--space-xl);
 }
 
 .eyebrow {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.25rem 0.65rem;
-  border-radius: 6px;
+  gap: var(--space-2xs);
+  padding: var(--space-2xs) var(--space-sm);
+  border-radius: var(--radius-xs);
   background: var(--surface);
   border: 1px solid var(--surface-border);
   font-size: 0.78rem;
   font-weight: 500;
-  color: var(--foreground);
-  margin-bottom: 0.9rem;
+  color: var(--secondary);
+  margin-bottom: var(--space-sm);
 }
 
 .eyebrowNum {
-  color: var(--brand-orange);
-  opacity: 0.95;
-  font-weight: 700;
+  color: var(--accent-text);
+  font-weight: 600;
 }
 
 :global(.light) .eyebrow {
-  background: rgba(0, 0, 0, 0.04);
-  border-color: rgba(0, 0, 0, 0.12);
-  color: var(--foreground);
+  background: var(--surface-hover);
+  border-color: var(--surface-border);
+  color: var(--secondary);
 }
 
 .sectionTitle {
+  font-family: var(--font-display);
   font-size: clamp(1.75rem, 3.5vw, 2.35rem);
   font-weight: 700;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.025em;
   color: var(--foreground);
-  margin-bottom: 0.6rem;
+  margin-bottom: var(--space-xs);
   line-height: 1.15;
 }
 
@@ -102,15 +89,16 @@
   font-size: 0.95rem;
   line-height: 1.65;
   color: var(--secondary);
-  max-width: 460px;
+  max-width: 46ch;
 }
 
 /* ── Connect ── */
 .connectSection {
-  padding: 3.75rem 1.5rem;
-  max-width: 1200px;
+  padding: var(--space-2xl) var(--container-gutter);
+  max-width: var(--container-max);
   margin: 0 auto;
   width: 100%;
+  box-sizing: border-box;
   content-visibility: auto;
   contain-intrinsic-size: auto 380px;
 }
@@ -120,7 +108,7 @@
   grid-template-columns: repeat(2, 1fr);
   gap: 1px;
   border: 1px solid var(--surface-border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   background: var(--surface-border);
 }
@@ -128,12 +116,12 @@
 .connectCard {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  padding: 1.5rem;
+  gap: var(--space-md);
+  padding: var(--space-lg);
   background: var(--surface);
   text-decoration: none;
   color: var(--foreground);
-  transition: background-color 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), transform 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+  transition: background-color var(--dur-micro) var(--ease-spring), transform var(--dur-micro) var(--ease-spring);
 }
 
 .connectCard:hover {
@@ -150,33 +138,34 @@
 }
 
 .connectCard:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
 
 .connectName {
-  font-size: 0.9rem;
-  font-weight: 600;
-  margin-bottom: 0.15rem;
-  letter-spacing: -0.01em;
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 700;
+  margin-bottom: 2px;
+  letter-spacing: -0.015em;
 }
 
 .connectDesc {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   color: var(--secondary);
   line-height: 1.4;
 }
 
 .connectArrow {
   margin-left: auto;
-  color: var(--brand-orange-text);
+  color: var(--accent-text);
   opacity: 0.78;
   flex-shrink: 0;
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition: opacity var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
 }
 
 /* Responsive */
 @media (max-width: 768px) {
-  .connectSection { padding: 4rem 1rem; }
+  .connectSection { padding: var(--space-2xl) var(--container-gutter); }
   .connectGrid { grid-template-columns: 1fr; }
 }

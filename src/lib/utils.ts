@@ -73,6 +73,43 @@ export function getViewLink(url: string): string {
   return url;
 }
 
+export interface WatchLinkOptions {
+  id?: string | null;
+  url?: string | null;
+  title?: string | null;
+  subtitle?: string | null;
+  pdfUrl?: string | null;
+  premiumId?: string | null;
+  contentId?: string | null;
+}
+
+/**
+ * Builds an internal /watch URL for opening a video on the dedicated video player page.
+ */
+export function getWatchLink(options: WatchLinkOptions): string {
+  if (options.premiumId && options.contentId) {
+    const sp = new URLSearchParams();
+    sp.set('premiumId', options.premiumId);
+    sp.set('contentId', options.contentId);
+    return `/watch?${sp.toString()}`;
+  }
+
+  if (options.id) {
+    return `/watch?id=${encodeURIComponent(options.id)}`;
+  }
+
+  if (options.url) {
+    const sp = new URLSearchParams();
+    sp.set('url', options.url);
+    if (options.title) sp.set('title', options.title);
+    if (options.subtitle) sp.set('subtitle', options.subtitle);
+    if (options.pdfUrl) sp.set('pdf', options.pdfUrl);
+    return `/watch?${sp.toString()}`;
+  }
+
+  return '';
+}
+
 /**
  * Sanitizes a filename to ensure it is completely safe for Windows, Mac, Linux, and mobile filesystems.
  * Strips/replaces reserved characters: \ / : * ? " < > | and control characters.
@@ -177,3 +214,19 @@ export async function handleDownload(url: string, fileName?: string) {
     window.open(proxyUrl, '_blank');
   }
 }
+
+/**
+ * Calculates an accurate integer discount percentage.
+ * Paid items (price > 0) are clamped to [1, 99] so ₹1 deals never claim "100% OFF".
+ */
+export function calculateDiscountPercent(price: number, originalPrice?: number | null): number {
+  if (typeof originalPrice !== 'number' || !Number.isFinite(originalPrice) || originalPrice <= price) {
+    return 0;
+  }
+  if (price <= 0) {
+    return 100;
+  }
+  const raw = Math.floor(((originalPrice - price) / originalPrice) * 100);
+  return Math.max(1, Math.min(99, raw));
+}
+

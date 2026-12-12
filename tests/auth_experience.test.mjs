@@ -131,4 +131,24 @@ describe('SaaS Authentication Architecture & Security Suite', () => {
     assert.equal(new Date() <= futureExpiry, true, 'Future expiry must be valid');
     assert.equal(new Date() <= pastExpiry, false, 'Past expiry must be invalid');
   });
+
+  test('Student account deletion API and Profile Settings UI enforce confirmation and cleanup', () => {
+    const accountRoutePath = path.resolve('src/app/api/student/account/route.ts');
+    assert.ok(fs.existsSync(accountRoutePath), 'Account deletion route must exist');
+    const routeContent = fs.readFileSync(accountRoutePath, 'utf8');
+
+    assert.ok(routeContent.includes('export async function DELETE'), 'Account route must export DELETE handler');
+    assert.ok(routeContent.includes("cookieStore.get('student_token')"), 'Account deletion must check student_token cookie');
+    assert.ok(routeContent.includes("confirmation.trim() !== 'DELETE'"), 'Account deletion must verify DELETE confirmation');
+    assert.ok(routeContent.includes('$transaction'), 'Account deletion must run inside a database transaction');
+    assert.ok(routeContent.includes('lessonCompletion.deleteMany'), 'Account deletion must clean up lesson completions');
+    assert.ok(routeContent.includes('user.delete'), 'Account deletion must delete the user record');
+    assert.ok(routeContent.includes("cookies.delete('student_token')"), 'Account deletion must clear student_token cookie');
+
+    const profilePath = path.resolve('src/app/profile/page.tsx');
+    const profileContent = fs.readFileSync(profilePath, 'utf8');
+    assert.ok(profileContent.includes('/api/student/account'), 'Profile page must call /api/student/account');
+    assert.ok(profileContent.includes('Delete Account'), 'Profile page must expose Delete Account option');
+    assert.ok(profileContent.includes("deleteConfirmText.trim() !== 'DELETE'"), 'Profile page must require typing DELETE before enabling deletion');
+  });
 });

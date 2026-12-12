@@ -1,9 +1,9 @@
 /* ── Main Container: Aligned with 1200px Homepage Standard ── */
 .container {
-  max-width: 1200px;
+  max-width: var(--container-max);
   margin: 0 auto;
   width: 100%;
-  padding: 2.5rem 1.5rem 5rem;
+  padding: 2.5rem var(--container-gutter) 5rem;
   box-sizing: border-box;
 }
 
@@ -18,7 +18,7 @@
   gap: 0.4rem;
   padding: 0.25rem 0.65rem;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--surface-tint);
   border: 1px solid var(--surface-border);
   font-size: 0.78rem;
   font-weight: 500;
@@ -27,9 +27,9 @@
 }
 
 :global(.light) .eyebrow {
-  background: rgba(0, 0, 0, 0.04);
-  border-color: rgba(0, 0, 0, 0.12);
-  color: var(--foreground);
+  background: var(--surface-tint);
+  border-color: var(--surface-border);
+  color: var(--secondary);
 }
 
 .eyebrowDot {
@@ -139,25 +139,25 @@
   font-size: 0.68rem;
   padding: 0.08rem 0.35rem;
   border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--pill-count-bg);
   color: var(--secondary);
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
 }
 
 :global(.light) .segmentedCount {
-  background: rgba(0, 0, 0, 0.06);
+  background: var(--pill-count-bg);
   color: var(--secondary);
 }
 
 .segmentedBtnActive .segmentedCount {
-  background: color-mix(in srgb, var(--foreground) 12%, transparent);
-  color: var(--foreground);
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
 
 :global(.light) .segmentedBtnActive .segmentedCount {
-  background: #e4e4e7;
-  color: #09090b;
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
 
 .searchBox {
@@ -315,7 +315,7 @@
 }
 
 :global(.light) .filterBarSelect {
-  color: #09090b;
+  color: var(--foreground);
 }
 
 .filterBarSelect option {
@@ -324,8 +324,8 @@
 }
 
 :global(.light) .filterBarSelect option {
-  background: #ffffff;
-  color: #09090b;
+  background: var(--surface);
+  color: var(--foreground);
 }
 
 .clearSegment {
@@ -338,7 +338,7 @@
   border-top: none;
   border-bottom: none;
   border-right: none;
-  color: #ef4444;
+  color: var(--error);
   cursor: pointer;
   font-size: 0.76rem;
   font-weight: 600;
@@ -536,13 +536,13 @@
 
 .card:hover {
   background: var(--surface-card);
-  border-color: color-mix(in srgb, var(--foreground) 20%, transparent);
+  border-color: var(--surface-border-strong);
   box-shadow: none;
 }
 
 :global(.light) .card:hover {
   background: var(--surface-card);
-  border-color: rgba(0, 0, 0, 0.2);
+  border-color: var(--surface-border-strong);
   box-shadow: none;
 }
 
@@ -558,8 +558,9 @@
   width: 38px;
   height: 38px;
   border-radius: 9px;
-  border: 1px solid var(--surface-border);
-  background: var(--background);
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-text);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -568,8 +569,9 @@
 }
 
 :global(.light) .cardIconBox {
-  background: var(--background);
-  border-color: var(--surface-border);
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-text);
 }
 
 .cardBadges {
@@ -585,16 +587,16 @@
   font-weight: 500;
   padding: 0.18rem 0.48rem;
   border-radius: 5px;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--surface-tint);
   border: 1px solid var(--surface-border);
-  color: var(--foreground);
+  color: var(--secondary);
   line-height: 1.2;
 }
 
 :global(.light) .cardBadge {
-  background: #f4f4f5;
-  border-color: rgba(0, 0, 0, 0.09);
-  color: #52525b;
+  background: var(--surface-tint);
+  border-color: var(--surface-border);
+  color: var(--secondary);
 }
 
 .cardTypeBadge {
@@ -608,47 +610,47 @@
 }
 
 .cardTypeNote {
-  background: rgba(245, 158, 11, 0.12);
-  color: #f59e0b;
-  border: 1px solid rgba(245, 158, 11, 0.25);
+  background: var(--track-gold-soft);
+  color: var(--track-gold-text);
+  border: 1px solid var(--track-gold-border);
 }
 :global(.light) .cardTypeNote {
-  background: #fef3c7;
-  color: #b45309;
-  border-color: #fde68a;
+  background: var(--track-gold-soft);
+  color: var(--track-gold-text);
+  border-color: var(--track-gold-border);
 }
 
 .cardTypePaper {
-  background: rgba(16, 185, 129, 0.12);
-  color: #10b981;
-  border: 1px solid rgba(16, 185, 129, 0.25);
+  background: var(--track-sage-soft);
+  color: var(--track-sage-text);
+  border: 1px solid var(--track-sage-border);
 }
 :global(.light) .cardTypePaper {
-  background: #d1fae5;
-  color: #047857;
-  border-color: #a7f3d0;
+  background: var(--track-sage-soft);
+  color: var(--track-sage-text);
+  border-color: var(--track-sage-border);
 }
 
 .cardTypeVideo {
-  background: rgba(6, 182, 212, 0.12);
-  color: #06b6d4;
-  border: 1px solid rgba(6, 182, 212, 0.25);
+  background: var(--track-cobalt-soft);
+  color: var(--track-cobalt-text);
+  border: 1px solid var(--track-cobalt-border);
 }
 :global(.light) .cardTypeVideo {
-  background: #cffafe;
-  color: #0e7490;
-  border-color: #a5f3fc;
+  background: var(--track-cobalt-soft);
+  color: var(--track-cobalt-text);
+  border-color: var(--track-cobalt-border);
 }
 
 .cardTypeQuiz {
-  background: var(--brand-orange-light);
-  color: var(--brand-orange-text);
-  border: 1px solid var(--brand-orange-border);
+  background: var(--track-amber-soft);
+  color: var(--track-amber-text);
+  border: 1px solid var(--track-amber-border);
 }
 :global(.light) .cardTypeQuiz {
-  background: var(--brand-orange-light);
-  color: var(--brand-orange-text);
-  border-color: var(--brand-orange-border);
+  background: var(--track-amber-soft);
+  color: var(--track-amber-text);
+  border-color: var(--track-amber-border);
 }
 
 .cardYearBadge {
@@ -665,9 +667,9 @@
 }
 
 :global(.light) .cardYearBadge {
-  background: #f4f4f5;
-  border-color: rgba(0, 0, 0, 0.12);
-  color: #09090b;
+  background: var(--surface-card);
+  border-color: var(--surface-border);
+  color: var(--foreground);
 }
 
 .cardTitle {
@@ -684,7 +686,7 @@
 }
 
 :global(.light) .cardTitle {
-  color: #09090b;
+  color: var(--foreground);
 }
 
 .cardMeta {
@@ -751,7 +753,7 @@
 
 .btnView:hover {
   background: var(--surface-highlight);
-  border-color: color-mix(in srgb, var(--foreground) 25%, transparent);
+  border-color: var(--surface-border-strong);
 }
 
 :global(.light) .btnView:hover {
@@ -779,8 +781,8 @@
 }
 
 :global(.light) .btnDownload {
-  background: #09090b;
-  color: #ffffff;
+  background: var(--foreground);
+  color: var(--background);
 }
 
 .btnDownload:hover {
@@ -815,7 +817,7 @@
 /* ── Mobile Layout Optimization (≤ 640px) ── */
 @media (max-width: 640px) {
   .container {
-    padding: 1.25rem 1rem calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    padding: 1.25rem var(--container-gutter) calc(5.5rem + env(safe-area-inset-bottom, 0px));
   }
 
   .header {

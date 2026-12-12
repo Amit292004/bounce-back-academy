@@ -1,12 +1,11 @@
 .hero {
   position: relative;
-  min-height: calc(100vh - var(--header-height, 70px));
   min-height: calc(100dvh - var(--header-height, 70px));
   min-height: calc(100svh - var(--header-height, 70px));
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: clamp(1rem, 2vh, 2rem) 1.5rem clamp(2.5rem, 4vh, 4rem);
+  padding: clamp(1rem, 2vh, 2rem) 0 clamp(2.5rem, 4vh, 4rem);
   overflow-x: clip;
   isolation: isolate;
   background: var(--background);
@@ -42,6 +41,8 @@
   max-width: 1200px;
   width: 100%;
   margin: 0 auto;
+  padding: 0 var(--container-gutter);
+  box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   align-items: center;
@@ -90,8 +91,8 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #10b981;
-  animation: pulse 2.5s ease-in-out infinite;
+  background: var(--status-live);
+  animation: pulse 2.8s var(--ease-out) infinite;
   flex-shrink: 0;
   display: inline-block;
 }
@@ -110,10 +111,11 @@
 
 /* Headline */
 .headline {
+  font-family: var(--font-display);
   font-size: clamp(2rem, 3.4vw, 3.45rem);
-  font-weight: 850;
-  line-height: 1.14;
-  letter-spacing: -0.035em;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
   color: var(--foreground);
   text-align: center;
   margin: 0 0 clamp(0.6rem, 1.4vh, 1.25rem);
@@ -180,7 +182,9 @@
 }
 
 .ctaSecondaryGroup {
-  display: inline-flex;
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   align-items: center;
   gap: 0.65rem;
 }
@@ -190,16 +194,20 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  padding: 0.78rem 1.65rem;
+  height: 46px;
+  padding: 0 1.65rem;
+  box-sizing: border-box;
   border-radius: var(--radius-md, 10px);
   background: var(--foreground);
   color: var(--background);
   font-weight: 600;
   font-size: 0.95rem;
+  line-height: 1;
+  white-space: nowrap;
   text-decoration: none;
-  transition: opacity 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), transform 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+  transition: opacity var(--dur-micro) var(--ease-spring), transform var(--dur-micro) var(--ease-spring), box-shadow var(--dur-micro) var(--ease-spring);
   letter-spacing: -0.01em;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  box-shadow: var(--shadow-button);
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   -webkit-appearance: none;
@@ -209,11 +217,17 @@
   opacity: 0.92;
   transform: translateY(-1px);
   color: var(--background);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  box-shadow: var(--shadow-button-hover);
 }
 
 .ctaPrimary:active {
-  transform: scale(0.97);
+  transform: scale(0.975);
+}
+
+.ctaPrimary:focus-visible,
+.ctaGhost:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .ctaGhost {
@@ -221,17 +235,21 @@
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  padding: 0.78rem 1.35rem;
+  height: 46px;
+  padding: 0 1.35rem;
+  box-sizing: border-box;
   border-radius: var(--radius-md, 10px);
   background: var(--surface);
   border: 1px solid var(--surface-border);
   color: var(--foreground);
   font-weight: 500;
   font-size: 0.9rem;
+  line-height: 1;
+  white-space: nowrap;
   text-decoration: none;
-  transition: background-color 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), border-color 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), transform 0.14s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+  transition: background-color var(--dur-micro) var(--ease-spring), border-color var(--dur-micro) var(--ease-spring), transform var(--dur-micro) var(--ease-spring);
   letter-spacing: -0.01em;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-sm);
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   -webkit-appearance: none;
@@ -239,21 +257,24 @@
 
 .ctaGhost:hover {
   background: var(--surface-card);
-  border-color: color-mix(in srgb, var(--foreground) 24%, transparent);
+  border-color: var(--surface-border-strong);
   transform: translateY(-1px);
   color: var(--foreground);
 }
 
 .ctaGhost:active {
-  transform: scale(0.97);
+  transform: scale(0.975);
 }
 
 .freeBadge {
-  font-size: 0.62rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  padding: 0.12rem 0.45rem;
-  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  padding: 0.2rem 0.42rem;
+  border-radius: var(--radius-xs);
   background: var(--brand-orange-light);
   color: var(--brand-orange-text);
   border: 1px solid var(--brand-orange-border);
@@ -310,19 +331,19 @@
 }
 
 .statNum {
+  font-family: var(--font-display);
   font-size: clamp(1.4rem, 2.1vw, 1.75rem);
   font-weight: 700;
   color: var(--foreground);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
 .statLabel {
-  font-size: 0.7rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0;
   color: var(--secondary);
   text-align: center;
   line-height: 1.3;
@@ -346,10 +367,9 @@
 /* ─── Responsive Behavior ─── */
 @media (max-width: 1024px) {
   .hero {
-    min-height: calc(100vh - var(--header-height, 60px));
     min-height: calc(100dvh - var(--header-height, 60px));
     min-height: calc(100svh - var(--header-height, 60px));
-    padding: clamp(1rem, 2vh, 1.75rem) 1.25rem clamp(2rem, 3.5vh, 3.5rem);
+    padding: clamp(1rem, 2vh, 1.75rem) 0 clamp(2rem, 3.5vh, 3.5rem);
   }
 
   .heroGrid {
@@ -377,7 +397,7 @@
 @media (max-width: 768px) {
   .hero {
     min-height: auto;
-    padding: 0 max(1rem, env(safe-area-inset-right, 0px)) 0 max(1rem, env(safe-area-inset-left, 0px));
+    padding: 0;
     overflow-x: clip;
     display: flex;
     flex-direction: column;
@@ -390,6 +410,8 @@
     gap: 0;
     width: 100%;
     margin: 0 auto;
+    padding-left: max(var(--container-gutter), env(safe-area-inset-left, 0px));
+    padding-right: max(var(--container-gutter), env(safe-area-inset-right, 0px));
   }
 
   .mainHeroCard {
@@ -398,7 +420,6 @@
     justify-content: center;
     align-items: center;
     width: 100%;
-    min-height: calc(100vh - var(--header-height, 60px) - var(--bottom-nav-height, 56px) - env(safe-area-inset-bottom, 0px));
     min-height: calc(100dvh - var(--header-height, 60px) - var(--bottom-nav-height, 56px) - env(safe-area-inset-bottom, 0px));
     min-height: calc(100svh - var(--header-height, 60px) - var(--bottom-nav-height, 56px) - env(safe-area-inset-bottom, 0px));
     padding: clamp(0.75rem, 2vh, 1.4rem) 0;
@@ -426,24 +447,11 @@
     background: linear-gradient(
       90deg,
       transparent 0%,
-      rgba(255, 255, 255, 0.04) 15%,
-      rgba(255, 255, 255, 0.28) 50%,
-      rgba(255, 255, 255, 0.04) 85%,
+      var(--surface-divider-fade) 15%,
+      var(--surface-hairline) 50%,
+      var(--surface-divider-fade) 85%,
       transparent 100%
     );
-    box-shadow: 0 0 10px rgba(255, 255, 255, 0.08);
-  }
-
-  :global(.light) .mobileDivider {
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      rgba(0, 0, 0, 0.03) 15%,
-      rgba(0, 0, 0, 0.18) 50%,
-      rgba(0, 0, 0, 0.03) 85%,
-      transparent 100%
-    );
-    box-shadow: none;
   }
 
   .rightCol {
@@ -503,7 +511,8 @@
 
   .ctaPrimary {
     width: 100%;
-    padding: 0.82rem 1.5rem;
+    height: 46px;
+    padding: 0 1.5rem;
     font-size: 0.95rem;
     min-height: 46px;
   }
@@ -517,9 +526,10 @@
 
   .ctaGhost {
     width: 100%;
-    padding: 0.72rem 0.6rem;
+    height: 46px;
+    padding: 0 0.6rem;
     font-size: 0.86rem;
-    min-height: 44px;
+    min-height: 46px;
   }
 
   .statsBar {
@@ -556,10 +566,9 @@
   }
 
   .statLabel {
-    font-size: 0.7rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0;
     color: var(--secondary);
     text-align: center;
     line-height: 1.25;
@@ -568,7 +577,7 @@
 
 @media (max-width: 768px) and (max-height: 680px) {
   .hero {
-    padding: 0 max(0.75rem, env(safe-area-inset-right, 0px)) 0 max(0.75rem, env(safe-area-inset-left, 0px));
+    padding: 0;
   }
 
   .mainHeroCard {
@@ -590,11 +599,6 @@
 
 /* ─── Ultra-Compact Mobile Screens (<= 340px, e.g. Galaxy Fold 280px, iPhone SE 1st gen 320px) ─── */
 @media (max-width: 340px) {
-  .hero {
-    padding-left: max(0.5rem, env(safe-area-inset-left, 0px));
-    padding-right: max(0.5rem, env(safe-area-inset-right, 0px));
-  }
-
   .ctaSecondaryGroup {
     gap: 0.45rem;
   }
@@ -622,7 +626,7 @@
 @media (max-width: 900px) and (max-height: 520px) {
   .hero {
     min-height: auto;
-    padding: 0.35rem max(0.75rem, env(safe-area-inset-right, 0px)) 1rem max(0.75rem, env(safe-area-inset-left, 0px));
+    padding: 0.35rem 0 1rem;
     justify-content: flex-start;
   }
 
@@ -664,19 +668,25 @@
 
   .ctaPrimary {
     width: auto;
-    padding: 0.45rem 0.95rem;
+    height: 36px;
+    min-height: 36px;
+    padding: 0 0.95rem;
     font-size: 0.82rem;
   }
 
   .ctaSecondaryGroup {
     width: auto;
-    display: flex;
+    display: inline-grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
     gap: 0.4rem;
   }
 
   .ctaGhost {
     width: auto;
-    padding: 0.45rem 0.7rem;
+    height: 36px;
+    min-height: 36px;
+    padding: 0 0.7rem;
     font-size: 0.78rem;
   }
 

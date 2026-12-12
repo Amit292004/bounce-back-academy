@@ -14,6 +14,7 @@ import {
   Check,
 } from 'lucide-react';
 import styles from './PromoCarousel.module.css';
+import PromoHairlineFigure from './PromoHairlineFigure';
 import { HeroAdData } from '@/lib/adConfig';
 
 export interface PromoSlide {
@@ -43,8 +44,8 @@ const DEFAULT_SLIDES: PromoSlide[] = [
     ctaText: 'Explore Past Papers',
     ctaHref: '/papers',
     meta: 'Board Exam Special',
-    accentColor: '#f97316',
-    bgGlow: 'rgba(249, 115, 22, 0.16)',
+    accentColor: 'var(--accent-text)',
+    bgGlow: 'transparent',
     icon: FileText,
   },
   {
@@ -57,8 +58,8 @@ const DEFAULT_SLIDES: PromoSlide[] = [
     ctaText: 'Try AI Doubt Solver',
     ctaHref: '/ai-tutor',
     meta: 'Interactive AI Tool',
-    accentColor: '#f97316',
-    bgGlow: 'rgba(249, 115, 22, 0.16)',
+    accentColor: 'var(--accent-text)',
+    bgGlow: 'transparent',
     icon: Bot,
   },
   {
@@ -71,8 +72,8 @@ const DEFAULT_SLIDES: PromoSlide[] = [
     ctaText: 'Download Study Notes',
     ctaHref: '/notes',
     meta: 'Curriculum Verified',
-    accentColor: '#10b981',
-    bgGlow: 'rgba(16, 185, 129, 0.16)',
+    accentColor: 'var(--status-study)',
+    bgGlow: 'transparent',
     icon: BookOpen,
   },
   {
@@ -85,8 +86,8 @@ const DEFAULT_SLIDES: PromoSlide[] = [
     ctaText: 'View Available Batches',
     ctaHref: '/courses',
     meta: 'Admissions Open',
-    accentColor: '#ec4899',
-    bgGlow: 'rgba(236, 72, 153, 0.16)',
+    accentColor: 'var(--status-campaign)',
+    bgGlow: 'transparent',
     icon: Award,
   },
 ];
@@ -118,21 +119,14 @@ function buildSlidesFromAds(
     const adminSlides: PromoSlide[] = activeAds.map((ad, idx) => {
       const accentColor =
         ad.badgeType === 'alert'
-          ? '#f97316'
+          ? 'var(--accent-text)'
           : ad.badgeType === 'ai'
-          ? '#f97316'
+          ? 'var(--accent-text)'
           : ad.badgeType === 'study'
-          ? '#10b981'
-          : '#ec4899';
+          ? 'var(--status-study)'
+          : 'var(--status-campaign)';
 
-      const bgGlow =
-        ad.badgeType === 'alert'
-          ? 'rgba(249, 115, 22, 0.2)'
-          : ad.badgeType === 'ai'
-          ? 'rgba(249, 115, 22, 0.18)'
-          : ad.badgeType === 'study'
-          ? 'rgba(16, 185, 129, 0.2)'
-          : 'rgba(236, 72, 153, 0.2)';
+      const bgGlow = 'transparent';
 
       return {
         id: ad.id ? `admin-ad-${ad.id}` : `admin-ad-${idx}`,
@@ -332,7 +326,7 @@ export default function PromoCarousel({
       {/* Top Meta Bar */}
       <div className={styles.topBar}>
         <span className={`${styles.badge} ${badgeClass}`}>
-          <span className={styles.liveDot} />
+          <span className={styles.liveDot} aria-hidden="true" />
           <span>{current.badge}</span>
         </span>
 
@@ -369,8 +363,11 @@ export default function PromoCarousel({
           </>
         ) : (
           <>
-            <div className={styles.textSlideVisual} aria-hidden="true">
-              <Icon size={22} strokeWidth={2} style={{ color: current.accentColor }} />
+            <div className={styles.textSlideVisualRow} aria-hidden="true">
+              <div className={styles.textSlideVisual}>
+                <Icon size={20} strokeWidth={1.75} style={{ color: current.accentColor }} aria-hidden="true" />
+              </div>
+              <PromoHairlineFigure variant={current.badgeType} />
             </div>
             <h3 className={styles.slideTitle}>{current.title}</h3>
             {current.description && (
@@ -379,7 +376,7 @@ export default function PromoCarousel({
             <div className={styles.highlightList} aria-label="Key highlights">
               {current.highlights.map((item) => (
                 <span key={item} className={styles.highlightChip}>
-                  <span className={styles.chipCheck}><Check size={11} /></span>
+                  <span className={styles.chipCheck} aria-hidden="true"><Check size={11} /></span>
                   <span>{item}</span>
                 </span>
               ))}

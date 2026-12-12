@@ -164,30 +164,30 @@ export default function CoursesClient({ initialCourses, initialPremiumItems }: C
     <div className={styles.container}>
       {/* Page Header */}
       <div className={styles.header}>
-        <div className={styles.eyebrow}>
-          <span className={styles.eyebrowDot} />
-          <span>Curated Learning Programs</span>
-        </div>
         <h1 className={styles.title}>Courses &amp; Curriculum Hubs</h1>
         <p className={styles.subtitle}>
-          Official NBSE &amp; National syllabus coverage. Free online preview of chapter notes, past exam papers, and video lectures.
+          Official NBSE &amp; National syllabus coverage with online preview of chapter notes, past exam papers, and video lectures.
         </p>
       </div>
 
       {/* Toolbar (Segmented Tabs & Search) */}
       <div className={styles.toolbar}>
-        <div className={styles.segmentedControl}>
+        <div className={styles.segmentedControl} role="tablist" aria-label="Course category filter">
           <button
             type="button"
+            role="tab"
+            aria-selected={activeTab === 'all'}
             className={`${styles.segmentedBtn} ${activeTab === 'all' ? styles.segmentedBtnActive : ''}`}
             onClick={() => setActiveTab('all')}
           >
-            <Layers size={13} />
+            <Layers size={13} aria-hidden="true" />
             <span>All Hubs</span>
             <span className={styles.tabCount}>{counts.all}</span>
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={activeTab === 'secondary'}
             className={`${styles.segmentedBtn} ${activeTab === 'secondary' ? styles.segmentedBtnActive : ''}`}
             onClick={() => setActiveTab('secondary')}
           >
@@ -196,6 +196,8 @@ export default function CoursesClient({ initialCourses, initialPremiumItems }: C
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={activeTab === 'higher-sec'}
             className={`${styles.segmentedBtn} ${activeTab === 'higher-sec' ? styles.segmentedBtnActive : ''}`}
             onClick={() => setActiveTab('higher-sec')}
           >
@@ -204,6 +206,8 @@ export default function CoursesClient({ initialCourses, initialPremiumItems }: C
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={activeTab === 'competitive'}
             className={`${styles.segmentedBtn} ${activeTab === 'competitive' ? styles.segmentedBtnActive : ''}`}
             onClick={() => setActiveTab('competitive')}
           >
@@ -213,6 +217,8 @@ export default function CoursesClient({ initialCourses, initialPremiumItems }: C
           {counts.modules > 0 && (
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === 'modules'}
               className={`${styles.segmentedBtn} ${activeTab === 'modules' ? styles.segmentedBtnActive : ''}`}
               onClick={() => setActiveTab('modules')}
             >

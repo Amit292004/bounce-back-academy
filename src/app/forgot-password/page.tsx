@@ -2,13 +2,12 @@
 
 import { useState, useRef, useEffect, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { Eye, EyeOff } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
+import { AlertCircle, ArrowRight, CheckCircle2, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import AuthLayout from '@/components/auth/AuthLayout';
 import styles from '@/components/auth/Auth.module.css';
 
 function ForgotPasswordContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const initialEmail = searchParams.get('email') || '';
 
@@ -184,7 +183,11 @@ function ForgotPasswordContent() {
         breadcrumbLabel="Password Updated"
       >
         <div style={{ textAlign: 'left', padding: '0.25rem 0 0.5rem' }}>
-          <p style={{ color: 'var(--secondary)', fontSize: '0.9375rem', marginBottom: '1.75rem', lineHeight: 1.6 }}>
+          <div className={styles.alertSuccess} style={{ marginBottom: '1.25rem' }}>
+            <CheckCircle2 size={16} className={styles.alertIcon} aria-hidden="true" />
+            <span>Your account password has been updated and is ready to use.</span>
+          </div>
+          <p style={{ color: 'var(--secondary)', fontSize: '0.9375rem', marginBottom: '1.5rem', lineHeight: 1.6 }}>
             You can now sign in to your Bounce Back Academy account using your updated password.
           </p>
 
@@ -194,6 +197,7 @@ function ForgotPasswordContent() {
             style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
           >
             <span>Sign In to Account</span>
+            <ArrowRight size={16} className={styles.submitArrow} aria-hidden="true" />
           </Link>
         </div>
       </AuthLayout>
@@ -252,6 +256,9 @@ function ForgotPasswordContent() {
               New password
             </label>
             <div className={styles.inputWrapper}>
+              <span className={styles.inputIcon} aria-hidden="true">
+                <Lock size={16} strokeWidth={1.65} />
+              </span>
               <input
                 id="newPassword"
                 type={showPassword ? 'text' : 'password'}
@@ -260,7 +267,7 @@ function ForgotPasswordContent() {
                 onChange={(e) => setNewPassword(e.target.value)}
                 required
                 minLength={6}
-                className={`${styles.input} ${styles.inputHasToggle}`}
+                className={`${styles.input} ${styles.inputWithIcon} ${styles.inputHasToggle}`}
               />
               <button
                 type="button"
@@ -279,6 +286,9 @@ function ForgotPasswordContent() {
               Confirm new password
             </label>
             <div className={styles.inputWrapper}>
+              <span className={styles.inputIcon} aria-hidden="true">
+                <Lock size={16} strokeWidth={1.65} />
+              </span>
               <input
                 id="confirmPassword"
                 type={showConfirmPassword ? 'text' : 'password'}
@@ -287,7 +297,7 @@ function ForgotPasswordContent() {
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
                 minLength={6}
-                className={`${styles.input} ${styles.inputHasToggle}`}
+                className={`${styles.input} ${styles.inputWithIcon} ${styles.inputHasToggle}`}
               />
               <button
                 type="button"
@@ -303,6 +313,7 @@ function ForgotPasswordContent() {
           {/* Error Alert */}
           {error && (
             <div className={styles.alertError} role="alert">
+              <AlertCircle size={16} className={styles.alertIcon} aria-hidden="true" />
               <span>{error}</span>
             </div>
           )}
@@ -312,10 +323,13 @@ function ForgotPasswordContent() {
             {loading ? (
               <>
                 <span className={styles.spinner} />
-                <span>Updating password...</span>
+                <span>Updating password…</span>
               </>
             ) : (
-              <span>Reset Password</span>
+              <>
+                <span>Reset Password</span>
+                <ArrowRight size={16} className={styles.submitArrow} aria-hidden="true" />
+              </>
             )}
           </button>
 
@@ -335,7 +349,7 @@ function ForgotPasswordContent() {
                 textDecoration: 'underline',
               }}
             >
-              {resending ? 'Sending...' : resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend code'}
+              {resending ? 'Sending…' : resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend code'}
             </button>
           </div>
 
@@ -364,20 +378,26 @@ function ForgotPasswordContent() {
           <label htmlFor="email" className={styles.label}>
             Email address
           </label>
-          <input
-            id="email"
-            type="email"
-            placeholder="name@example.com"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            className={styles.input}
-          />
+          <div className={styles.inputWrapper}>
+            <span className={styles.inputIcon} aria-hidden="true">
+              <Mail size={16} strokeWidth={1.65} />
+            </span>
+            <input
+              id="email"
+              type="email"
+              placeholder="name@example.com"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              className={`${styles.input} ${styles.inputWithIcon}`}
+            />
+          </div>
         </div>
 
         {error && (
           <div className={styles.alertError} role="alert">
+            <AlertCircle size={16} className={styles.alertIcon} aria-hidden="true" />
             <span>{error}</span>
           </div>
         )}
@@ -386,10 +406,13 @@ function ForgotPasswordContent() {
           {loading ? (
             <>
               <span className={styles.spinner} />
-              <span>Sending instructions...</span>
+              <span>Sending instructions…</span>
             </>
           ) : (
-            <span>Send Reset Code</span>
+            <>
+              <span>Send Reset Code</span>
+              <ArrowRight size={16} className={styles.submitArrow} aria-hidden="true" />
+            </>
           )}
         </button>
 
@@ -409,7 +432,7 @@ export default function ForgotPasswordPage() {
     <Suspense
       fallback={
         <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div style={{ color: 'var(--secondary)' }}>Loading...</div>
+          <div style={{ color: 'var(--secondary)' }}>Loading…</div>
         </div>
       }
     >

@@ -11,7 +11,7 @@ import {
   calculateRelevanceScore,
   searchPlatformPagesAndFaqs,
 } from '@/lib/search';
-import { getViewLink } from '@/lib/utils';
+import { getViewLink, getWatchLink } from '@/lib/utils';
 import { normalizeClassName } from '@/lib/classNormalizer';
 
 export const dynamic = 'force-dynamic';
@@ -369,7 +369,7 @@ export async function GET(request: Request) {
           description: `High-definition video lecture covering concepts, problem-solving, and explanations.`,
           type: 'video',
           category: 'videos_quizzes',
-          href: `/videos?class=${encodeURIComponent(normCat)}`,
+          href: getWatchLink({ id: v.id }) || `/videos?class=${encodeURIComponent(normCat)}`,
           badge: 'Video Lesson',
           badgeVariant: 'secondary',
           className: normCat,

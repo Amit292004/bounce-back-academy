@@ -1,17 +1,18 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { 
-  FaCoins, FaShoppingCart, FaShieldAlt, FaTimes, FaCreditCard, 
-  FaMobileAlt, FaArrowRight, FaCheckCircle, FaBookOpen, FaDownload, 
-  FaPlayCircle, FaChevronRight, FaEye, FaSearch, FaFileAlt, FaGraduationCap,
+  FaCoins, FaTimes, FaCheckCircle, FaBookOpen, 
+  FaPlayCircle, FaSearch, FaFileAlt, FaGraduationCap,
   FaBoxOpen
 } from 'react-icons/fa';
 import styles from './page.module.css';
 import { getDriveImageUrl } from '@/lib/driveImage';
+import { calculateDiscountPercent } from '@/lib/utils';
 import { logger } from '@/lib/logger';
 import { fetchPublicList } from '@/lib/clientCache';
+import { useCart } from '@/context/CartContext';
 import AddToCartButton from '@/components/cart/AddToCartButton';
 
 interface PremiumItem {
@@ -26,6 +27,16 @@ interface PremiumItem {
   resourceId: string | null;
   unlocked: boolean;
   className?: string | null;
+}
+
+interface CourseOption {
+  id: string;
+  name: string;
+}
+
+interface MaterialTypeOption {
+  code: string;
+  name: string;
 }
 
 const STATIC_FALLBACK_PACKAGES: PremiumItem[] = [
@@ -73,45 +84,67 @@ export default function PremiumStorePage() {
   const [selectedClassFilter, setSelectedClassFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
-  const [courses, setCourses] = useState<any[]>([]);
-  const [materialTypes, setMaterialTypes] = useState<any[]>([]);
-
-  // Checkout states
-  const [checkoutItem, setCheckoutItem] = useState<PremiumItem | null>(null);
-  const [payTab, setPayTab] = useState<'card' | 'upi'>('card');
-  const [checkoutStep, setCheckoutStep] = useState<'details' | 'processing' | 'success'>('details');
-  const [loaderMessage, setLoaderMessage] = useState('Securing Gateway Connection...');
-
-  // Form inputs
-  const [cardNumber, setCardNumber] = useState('');
-  const [cardExpiry, setCardExpiry] = useState('');
-  const [cardCvv, setCardCvv] = useState('');
-  const [upiId, setUpiId] = useState('');
-
-  // Payment loading state
-  const [loadingPaymentInit, setLoadingPaymentInit] = useState(false);
+  const [courses, setCourses] = useState<CourseOption[]>([]);
+  const [materialTypes, setMaterialTypes] = useState<MaterialTypeOption[]>([]);
+  const { isEnrolled } = useCart();
 
   useEffect(() => {
-    fetchPremiumItems();
-    fetchClasses();
-    fetchMaterialTypes();
+    let active = true;
+
+    async function loadStoreData() {
+      try {
+        const res = await fetch('/api/premium');
+        if (!active) return;
+        if (res.ok) {
+          const data = await res.json();
+          if (active) {
+            setItems(Array.isArray(data) && data.length > 0 ? data : STATIC_FALLBACK_PACKAGES);
+          }
+        } else {
+          setItems(STATIC_FALLBACK_PACKAGES);
+        }
+      } catch (err) {
+        logger.error('Failed to load store items:', err);
+        if (active) {
+          setItems(STATIC_FALLBACK_PACKAGES);
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    }
+
+    async function loadClasses() {
+      try {
+        const list = await fetchPublicList('/api/admin/courses', 'bb_courses');
+        if (active) {
+          setCourses(Array.isArray(list) ? (list as CourseOption[]) : []);
+        }
+      } catch (err) {
+        logger.error('Failed to load courses:', err);
+      }
+    }
+
+    async function loadMaterialTypes() {
+      try {
+        const list = await fetchPublicList('/api/admin/material-types', 'bb_material_types');
+        if (active) {
+          setMaterialTypes(Array.isArray(list) ? (list as MaterialTypeOption[]) : []);
+        }
+      } catch (err) {
+        logger.error('Failed to load material types:', err);
+      }
+    }
+
+    void loadStoreData();
+    void loadClasses();
+    void loadMaterialTypes();
+
+    return () => {
+      active = false;
+    };
   }, []);
-
-  const fetchClasses = async () => {
-    try {
-      setCourses(await fetchPublicList('/api/admin/courses', 'bb_courses'));
-    } catch (err) {
-      logger.error('Failed to load courses:', err);
-    }
-  };
-
-  const fetchMaterialTypes = async () => {
-    try {
-      setMaterialTypes(await fetchPublicList('/api/admin/material-types', 'bb_material_types'));
-    } catch (err) {
-      logger.error('Failed to load material types:', err);
-    }
-  };
 
   const getTypeLabel = (code: string) => {
     const matched = materialTypes.find(mt => mt.code === code);
@@ -123,173 +156,55 @@ export default function PremiumStorePage() {
     return code;
   };
 
-  const getTypeColor = (code: string) => {
-    if (code === 'NOTE') return 'var(--primary)';
-    if (code === 'PYQ') return '#10b981';
-    if (code === 'COURSE') return '#f59e0b';
-    if (code === 'LECTURE') return '#ef4444';
-    return 'var(--primary)';
-  };
-
-  const getCoverGradient = (code: string) => {
-    if (code === 'NOTE') return 'linear-gradient(135deg, rgba(249, 115, 22, 0.16) 0%, rgba(234, 88, 12, 0.28) 100%)';
-    if (code === 'PYQ') return 'linear-gradient(135deg, rgba(16, 185, 129, 0.16) 0%, rgba(5, 150, 105, 0.28) 100%)';
-    if (code === 'COURSE') return 'linear-gradient(135deg, rgba(245, 158, 11, 0.16) 0%, rgba(217, 119, 6, 0.28) 100%)';
-    if (code === 'LECTURE') return 'linear-gradient(135deg, rgba(6, 182, 212, 0.16) 0%, rgba(59, 130, 246, 0.28) 100%)';
-    return 'linear-gradient(135deg, rgba(249, 115, 22, 0.14) 0%, rgba(59, 130, 246, 0.22) 100%)';
-  };
-
-  const fetchPremiumItems = async () => {
-    try {
-      const res = await fetch('/api/premium');
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.length > 0) {
-          setItems(data);
-        } else {
-          setItems(STATIC_FALLBACK_PACKAGES);
-        }
-      } else {
-        setItems(STATIC_FALLBACK_PACKAGES);
-      }
-    } catch (err) {
-      logger.error('Failed to load store items:', err);
-      setItems(STATIC_FALLBACK_PACKAGES);
-    } finally {
-      setLoading(false);
+  const getTypeStyle = (code: string) => {
+    if (code === 'NOTE') {
+      return {
+        color: 'var(--track-amber-text)',
+        soft: 'var(--track-amber-soft)',
+        border: 'var(--track-amber-border)',
+      };
     }
-  };
-
-  const loadCashfreeScript = (): Promise<boolean> => {
-    return new Promise((resolve) => {
-      // Check if already loaded
-      if ((window as any).Cashfree) {
-        resolve(true);
-        return;
-      }
-      const script = document.createElement('script');
-      script.src = 'https://sdk.cashfree.com/js/v3/cashfree.js';
-      script.onload = () => resolve(true);
-      script.onerror = () => resolve(false);
-      document.body.appendChild(script);
-    });
-  };
-
-  const handleCheckoutClick = async (item: PremiumItem) => {
-    setLoadingPaymentInit(true);
-    try {
-      const res = await fetch('/api/premium/purchase', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ premiumItemId: item.id })
-      });
-
-      if (!res.ok) {
-        const data = await res.json();
-        alert(data.error || 'Failed to initiate purchase.');
-        return;
-      }
-
-      const orderData = await res.json();
-
-      if (orderData.alreadyUnlocked) {
-        alert(orderData.message);
-        fetchPremiumItems();
-        return;
-      }
-
-      if (orderData.mode === 'cashfree') {
-        // Load Cashfree JS SDK v3
-        const scriptLoaded = await loadCashfreeScript();
-        if (!scriptLoaded) {
-          alert('Failed to load Cashfree payment SDK. Please check your network.');
-          return;
-        }
-
-        const cashfree = (window as any).Cashfree({
-          mode: orderData.environment || 'production'
-        });
-
-        // Cashfree checkout redirects to return_url after payment
-        cashfree.checkout({
-          paymentSessionId: orderData.paymentSessionId,
-          redirectTarget: '_self'
-        });
-      } else if (orderData.mode === 'free') {
-        alert(orderData.message || 'Course successfully unlocked!');
-        fetchPremiumItems();
-      } else if (orderData.mode === 'simulated') {
-        // Fall back to gorgeous simulated drawer for dev testing
-        setCheckoutItem(item);
-        setCheckoutStep('details');
-        setCardNumber('');
-        setCardExpiry('');
-        setCardCvv('');
-        setUpiId('');
-      } else {
-        alert(orderData.error || 'Payment gateway is currently unavailable.');
-      }
-    } catch (err) {
-      logger.error(err);
-      alert('Error initiating checkout.');
-    } finally {
-      setLoadingPaymentInit(false);
+    if (code === 'PYQ') {
+      return {
+        color: 'var(--track-sage-text)',
+        soft: 'var(--track-sage-soft)',
+        border: 'var(--track-sage-border)',
+      };
     }
-  };
-
-  const handleAuthorizePayment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!checkoutItem) return;
-
-    setCheckoutStep('processing');
-    
-    // Multi-stage simulated payment loader for premium experience
-    setTimeout(() => {
-      setLoaderMessage('Verifying simulated funds...');
-      setTimeout(() => {
-        setLoaderMessage('Authorizing purchase transaction...');
-        setTimeout(async () => {
-          try {
-            const res = await fetch('/api/premium/purchase/verify', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ 
-                premiumItemId: checkoutItem.id,
-                simulatedConfirm: true
-              })
-            });
-
-            if (res.ok) {
-              setCheckoutStep('success');
-              // Mark item as unlocked in local state
-              setItems(prev => prev.map(item => item.id === checkoutItem.id ? { ...item, unlocked: true } : item));
-            } else {
-              const data = await res.json();
-              alert(data.error || 'Failed to complete simulated purchase.');
-              setCheckoutStep('details');
-            }
-          } catch {
-            alert('A network error occurred. Please try again.');
-            setCheckoutStep('details');
-          }
-        }, 1500);
-      }, 1200);
-    }, 1000);
-  };
-
-  const getDirectAccessUrl = (item: PremiumItem) => {
-    let base = '/';
-    if (item.type === 'NOTE') base = '/notes';
-    else if (item.type === 'PYQ') base = '/papers';
-    else if (item.type === 'COURSE') base = `/class/${item.resourceId || ''}`;
-    else if (item.type === 'LECTURE') base = '/videos';
-    else base = `/premium/${item.id}`; // Default redirect for custom material types
-
-    if (item.resourceId && item.type !== 'COURSE') {
-      return `${base}?id=${item.resourceId}`;
+    if (code === 'COURSE') {
+      return {
+        color: 'var(--track-gold-text)',
+        soft: 'var(--track-gold-soft)',
+        border: 'var(--track-gold-border)',
+      };
     }
-    return base;
+    if (code === 'LECTURE') {
+      return {
+        color: 'var(--track-cobalt-text)',
+        soft: 'var(--track-cobalt-soft)',
+        border: 'var(--track-cobalt-border)',
+      };
+    }
+    return {
+      color: 'var(--accent-text)',
+      soft: 'var(--accent-soft)',
+      border: 'var(--accent-border)',
+    };
   };
+
+  const typeCounts = useMemo(() => {
+    const counts: Record<string, number> = {
+      all: items.length,
+      NOTE: 0,
+      PYQ: 0,
+      COURSE: 0,
+      LECTURE: 0,
+    };
+    for (const item of items) {
+      counts[item.type] = (counts[item.type] || 0) + 1;
+    }
+    return counts;
+  }, [items]);
 
   const filteredItems = items.filter(item => {
     const matchesType = selectedFilter === 'all' || item.type === selectedFilter;
@@ -335,49 +250,59 @@ export default function PremiumStorePage() {
       <div className={styles.toolbar}>
         <div className={styles.segmentedControl} role="tablist" aria-label="Store category filter">
           <button
+            type="button"
             role="tab"
             aria-selected={selectedFilter === 'all'}
             onClick={() => setSelectedFilter('all')}
             className={`${styles.segmentedBtn} ${selectedFilter === 'all' ? styles.segmentedBtnActive : ''}`}
           >
-            <FaCoins size={12} />
+            <FaCoins size={12} aria-hidden="true" />
             <span>All Items</span>
+            <span className={styles.tabCount}>{typeCounts.all}</span>
           </button>
           <button
+            type="button"
             role="tab"
             aria-selected={selectedFilter === 'NOTE'}
             onClick={() => setSelectedFilter('NOTE')}
             className={`${styles.segmentedBtn} ${selectedFilter === 'NOTE' ? styles.segmentedBtnActive : ''}`}
           >
-            <FaBookOpen size={12} />
+            <FaBookOpen size={12} aria-hidden="true" />
             <span>Notes</span>
+            {typeCounts.NOTE > 0 && <span className={styles.tabCount}>{typeCounts.NOTE}</span>}
           </button>
           <button
+            type="button"
             role="tab"
             aria-selected={selectedFilter === 'PYQ'}
             onClick={() => setSelectedFilter('PYQ')}
             className={`${styles.segmentedBtn} ${selectedFilter === 'PYQ' ? styles.segmentedBtnActive : ''}`}
           >
-            <FaFileAlt size={12} />
+            <FaFileAlt size={12} aria-hidden="true" />
             <span>Board PYQs</span>
+            {typeCounts.PYQ > 0 && <span className={styles.tabCount}>{typeCounts.PYQ}</span>}
           </button>
           <button
+            type="button"
             role="tab"
             aria-selected={selectedFilter === 'COURSE'}
             onClick={() => setSelectedFilter('COURSE')}
             className={`${styles.segmentedBtn} ${selectedFilter === 'COURSE' ? styles.segmentedBtnActive : ''}`}
           >
-            <FaGraduationCap size={13} />
+            <FaGraduationCap size={13} aria-hidden="true" />
             <span>Courses</span>
+            {typeCounts.COURSE > 0 && <span className={styles.tabCount}>{typeCounts.COURSE}</span>}
           </button>
           <button
+            type="button"
             role="tab"
             aria-selected={selectedFilter === 'LECTURE'}
             onClick={() => setSelectedFilter('LECTURE')}
             className={`${styles.segmentedBtn} ${selectedFilter === 'LECTURE' ? styles.segmentedBtnActive : ''}`}
           >
-            <FaPlayCircle size={12} />
+            <FaPlayCircle size={12} aria-hidden="true" />
             <span>Lectures</span>
+            {typeCounts.LECTURE > 0 && <span className={styles.tabCount}>{typeCounts.LECTURE}</span>}
           </button>
         </div>
 
@@ -393,11 +318,12 @@ export default function PremiumStorePage() {
           />
           {search && (
             <button
+              type="button"
               onClick={() => setSearch('')}
               className={styles.searchClear}
               aria-label="Clear search"
             >
-              <FaTimes size={13} />
+              <FaTimes size={13} aria-hidden="true" />
             </button>
           )}
         </div>
@@ -447,6 +373,7 @@ export default function PremiumStorePage() {
 
           {hasFilters && (
             <button
+              type="button"
               className={styles.clearSegment}
               onClick={() => {
                 setSearch('');
@@ -454,7 +381,7 @@ export default function PremiumStorePage() {
                 setSelectedClassFilter('all');
               }}
             >
-              <FaTimes size={10} /> Clear
+              <FaTimes size={10} aria-hidden="true" /> Clear
             </button>
           )}
         </div>
@@ -471,106 +398,89 @@ export default function PremiumStorePage() {
       {/* 5. Items Grid */}
       <div className={styles.storeGrid}>
         {filteredItems.map((item) => {
-          const featuresList = item.features ? item.features.split('|').map(f => f.trim()) : [];
-          const typeColor = getTypeColor(item.type);
-          const getIcon = () => {
-            if (item.type === 'NOTE') return <FaBookOpen size={16} />;
-            if (item.type === 'PYQ') return <FaFileAlt size={16} />;
-            if (item.type === 'COURSE') return <FaGraduationCap size={16} />;
-            if (item.type === 'LECTURE') return <FaPlayCircle size={16} />;
-            return <FaCoins size={16} />;
+          const featuresList = item.features ? item.features.split('|').map(f => f.trim()).filter(Boolean) : [];
+          const typeStyle = getTypeStyle(item.type);
+          const isUnlocked = item.unlocked || isEnrolled(item.id);
+          const hasDiscount = typeof item.originalPrice === 'number' && item.originalPrice > item.price;
+          const discountPct = calculateDiscountPercent(item.price, item.originalPrice);
+          const imgSrc = getDriveImageUrl(item.imageUrl);
+          const cleanDescription = item.description.replace(/\s+/g, ' ').trim();
+
+          const getIcon = (size = 15) => {
+            if (item.type === 'NOTE') return <FaBookOpen size={size} aria-hidden="true" />;
+            if (item.type === 'PYQ') return <FaFileAlt size={size} aria-hidden="true" />;
+            if (item.type === 'COURSE') return <FaGraduationCap size={size} aria-hidden="true" />;
+            if (item.type === 'LECTURE') return <FaPlayCircle size={size} aria-hidden="true" />;
+            return <FaCoins size={size} aria-hidden="true" />;
           };
-          
+
           return (
-            <div key={item.id} className={styles.productCard}>
+            <article
+              key={item.id}
+              className={`${styles.productCard} ${isUnlocked ? styles.productCardEnrolled : ''}`}
+            >
               {/* Product Banner */}
-              {(() => {
-                const imgSrc = getDriveImageUrl(item.imageUrl);
-                const discountPct =
-                  item.originalPrice && item.originalPrice > item.price
-                    ? Math.round(((item.originalPrice - item.price) / item.originalPrice) * 100)
-                    : 0;
-                return (
-                  <div className={styles.imageWrapper}>
-                    {imgSrc && (
-                      <img
-                        src={imgSrc}
-                        alt={item.title}
-                        className={styles.cardCoverImg}
-                        onError={(e) => {
-                          const t = e.currentTarget as HTMLImageElement;
-                          t.style.display = 'none';
-                          const sib = t.nextElementSibling as HTMLElement;
-                          if (sib) sib.style.display = 'flex';
-                        }}
-                      />
-                    )}
+              <Link
+                href={`/premium/${item.id}`}
+                className={styles.imageLink}
+                aria-label={`View details for ${item.title}`}
+              >
+                <div className={styles.imageWrapper}>
+                  {imgSrc && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={imgSrc}
+                      alt={item.title}
+                      className={styles.cardCoverImg}
+                      onError={(e) => {
+                        const t = e.currentTarget as HTMLImageElement;
+                        t.style.display = 'none';
+                        const sib = t.nextElementSibling as HTMLElement;
+                        if (sib) sib.style.display = 'flex';
+                      }}
+                    />
+                  )}
+                  <div
+                    className={styles.cardCoverPlaceholder}
+                    style={{
+                      display: imgSrc ? 'none' : 'flex',
+                    }}
+                  >
                     <div
-                      className={styles.cardCoverPlaceholder}
+                      className={styles.placeholderIconRing}
                       style={{
-                        display: imgSrc ? 'none' : 'flex',
-                        background: getCoverGradient(item.type),
-                        color: 'var(--foreground)',
+                        color: typeStyle.color,
+                        background: typeStyle.soft,
+                        borderColor: typeStyle.border,
                       }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', color: typeColor, marginBottom: '0.2rem' }}>
-                        {item.type === 'NOTE' ? (
-                          <FaBookOpen size={30} />
-                        ) : item.type === 'PYQ' ? (
-                          <FaFileAlt size={30} />
-                        ) : item.type === 'COURSE' ? (
-                          <FaGraduationCap size={30} />
-                        ) : item.type === 'LECTURE' ? (
-                          <FaPlayCircle size={30} />
-                        ) : (
-                          <FaCoins size={30} />
-                        )}
-                      </div>
-                      <span style={{ fontSize: '0.76rem', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-                        Premium {getTypeLabel(item.type)}
-                      </span>
+                      {getIcon(24)}
                     </div>
-                    {discountPct > 0 && (
-                      <span
-                        style={{
-                          position: 'absolute',
-                          top: '0.6rem',
-                          right: '0.6rem',
-                          padding: '0.22rem 0.55rem',
-                          borderRadius: '999px',
-                          fontSize: '0.68rem',
-                          fontWeight: 800,
-                          letterSpacing: '0.04em',
-                          background: 'rgba(16, 185, 129, 0.92)',
-                          color: '#ffffff',
-                          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.2)',
-                        }}
-                      >
-                        SAVE {discountPct}%
-                      </span>
-                    )}
+                    <span className={styles.placeholderLabel}>
+                      Premium {getTypeLabel(item.type)}
+                    </span>
                   </div>
-                );
-              })()}
+                </div>
+              </Link>
 
               <div className={styles.cardTop}>
                 <div
                   className={styles.cardIconBox}
                   style={{
-                    color: typeColor,
-                    background: `color-mix(in srgb, ${typeColor} 12%, transparent)`,
-                    borderColor: `color-mix(in srgb, ${typeColor} 25%, transparent)`,
+                    color: typeStyle.color,
+                    background: typeStyle.soft,
+                    borderColor: typeStyle.border,
                   }}
                 >
-                  {getIcon()}
+                  {getIcon(15)}
                 </div>
                 <div className={styles.cardBadges}>
                   <span
                     className={styles.cardTypeBadge}
                     style={{
-                      color: typeColor,
-                      borderColor: `color-mix(in srgb, ${typeColor} 30%, transparent)`,
-                      background: `color-mix(in srgb, ${typeColor} 10%, transparent)`
+                      color: typeStyle.color,
+                      borderColor: typeStyle.border,
+                      background: typeStyle.soft,
                     }}
                   >
                     {getTypeLabel(item.type)}
@@ -581,23 +491,22 @@ export default function PremiumStorePage() {
                     </span>
                   )}
                 </div>
-                <div className={styles.cardPriceBadge}>
-                  ₹{item.price}
-                </div>
               </div>
 
-              <h3 className={styles.cardTitle} title={item.title}>
-                {item.title}
-              </h3>
-              <p className={styles.cardDesc} title={item.description}>
-                {item.description}
+              <Link href={`/premium/${item.id}`} className={styles.cardTitleLink}>
+                <h3 className={styles.cardTitle} title={item.title}>
+                  {item.title}
+                </h3>
+              </Link>
+              <p className={styles.cardDesc} title={cleanDescription}>
+                {cleanDescription}
               </p>
 
               {featuresList.length > 0 && (
                 <ul className={styles.featuresList}>
                   {featuresList.slice(0, 2).map((feat, index) => (
                     <li key={index} className={styles.featureItem}>
-                      <FaCheckCircle className={styles.checkIcon} />
+                      <FaCheckCircle className={styles.checkIcon} aria-hidden="true" />
                       <span>{feat}</span>
                     </li>
                   ))}
@@ -609,18 +518,25 @@ export default function PremiumStorePage() {
               <div className={styles.pricingRow}>
                 <div className={styles.priceCol}>
                   <span className={styles.priceLabel}>Access Plan</span>
-                  <div style={{ display: 'flex', alignItems: 'baseline' }}>
-                    <span className={styles.priceVal}>₹{item.price}</span>
-                    {item.originalPrice && item.originalPrice > item.price && (
+                  <div className={styles.priceValues}>
+                    <span className={styles.priceVal}>
+                      {item.price === 0 ? 'Free' : `₹${item.price}`}
+                    </span>
+                    {hasDiscount && (
                       <span className={styles.priceOriginal}>₹{item.originalPrice}</span>
                     )}
                   </div>
                 </div>
-                {item.unlocked && (
-                  <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#10b981', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                    <FaCheckCircle size={11} /> ENROLLED
+                {isUnlocked ? (
+                  <span className={styles.enrolledBadge}>
+                    <FaCheckCircle size={11} aria-hidden="true" />
+                    <span>Enrolled</span>
                   </span>
-                )}
+                ) : hasDiscount && item.price > 0 && discountPct > 0 ? (
+                  <span className={styles.discountBadge}>{discountPct}% OFF</span>
+                ) : item.price === 0 ? (
+                  <span className={styles.discountBadge}>Free Access</span>
+                ) : null}
               </div>
 
               <AddToCartButton
@@ -634,19 +550,19 @@ export default function PremiumStorePage() {
                   imageUrl: item.imageUrl,
                   className: item.className,
                   features: item.features,
-                  alreadyEnrolled: item.unlocked,
+                  alreadyEnrolled: isUnlocked,
                 }}
                 showViewDetails={true}
                 variant="compact"
               />
-            </div>
+            </article>
           );
         })}
 
         {filteredItems.length === 0 && (
           <div className={styles.emptyState}>
             <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.85rem', opacity: 0.6 }}>
-              <FaBoxOpen size={36} />
+              <FaBoxOpen size={36} aria-hidden="true" />
             </div>
             <h3 className={styles.emptyStateTitle}>No packages found</h3>
             <p className={styles.emptyStateText}>
@@ -655,13 +571,13 @@ export default function PremiumStorePage() {
                 : 'No paid packages listed in this category yet. Check back soon for new releases!'}
             </p>
             <button
+              type="button"
               onClick={() => {
                 setSearch('');
                 setSelectedFilter('all');
                 setSelectedClassFilter('all');
               }}
-              className={styles.btnDownload}
-              style={{ width: 'auto', padding: '0 1.25rem', margin: '0 auto', background: 'var(--foreground)', color: 'var(--background)' }}
+              className={styles.clearEmptyBtn}
             >
               Clear Filters
             </button>
@@ -669,155 +585,6 @@ export default function PremiumStorePage() {
         )}
       </div>
 
-      {/* 4. Sleek Interactive Simulated Checkout Modal */}
-      {checkoutItem && (
-        <div className={styles.modalOverlay}>
-          <div className={`glass-panel ${styles.modalContent}`}>
-            <div className={styles.modalHeader}>
-              <div>
-                <span style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', color: 'var(--primary)', letterSpacing: '0.05em' }}>VIP Academy Checkout</span>
-                <h3 className={styles.modalTitle}>Unlock Premium Package</h3>
-              </div>
-              <button onClick={() => setCheckoutItem(null)} className={styles.closeBtn}>
-                <FaTimes />
-              </button>
-            </div>
-
-            {/* Steps Rendering */}
-            {checkoutStep === 'details' && (
-              <form onSubmit={handleAuthorizePayment} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                {/* Simulated Invoice Box */}
-                <div className={styles.receiptBox}>
-                  <div className={styles.receiptItem}>{checkoutItem.title}</div>
-                  <div className={styles.receiptRow}>
-                    <span>Type:</span>
-                    <span style={{ textTransform: 'uppercase', fontWeight: 700 }}>{checkoutItem.type}</span>
-                  </div>
-                  {checkoutItem.originalPrice && (
-                    <div className={styles.receiptRow}>
-                      <span>Original Listing:</span>
-                      <span style={{ textDecoration: 'line-through' }}>₹{checkoutItem.originalPrice.toFixed(2)}</span>
-                    </div>
-                  )}
-                  {checkoutItem.originalPrice && (
-                    <div className={styles.receiptRow} style={{ color: '#10b981' }}>
-                      <span>Bundle Discount:</span>
-                      <span>-₹{(checkoutItem.originalPrice - checkoutItem.price).toFixed(2)}</span>
-                    </div>
-                  )}
-                  <div className={styles.receiptRow}>
-                    <span>Gateway Processing (GST):</span>
-                    <span>₹0.00 (Waived)</span>
-                  </div>
-                  <hr className={styles.receiptDivider} />
-                  <div className={styles.receiptTotalRow}>
-                    <span>Total Payable:</span>
-                    <span>₹{checkoutItem.price.toFixed(2)}</span>
-                  </div>
-                </div>
-
-                {/* Simulated Payment Mode Selector */}
-                <div className={styles.payTabs}>
-                  <button 
-                    type="button" 
-                    className={`${styles.payTab} ${payTab === 'card' ? styles.payTabActive : ''}`} 
-                    onClick={() => setPayTab('card')}
-                  >
-                    <FaCreditCard size={12} style={{ marginRight: '0.3rem' }} /> Credit/Debit Card
-                  </button>
-                  <button 
-                    type="button" 
-                    className={`${styles.payTab} ${payTab === 'upi' ? styles.payTabActive : ''}`} 
-                    onClick={() => setPayTab('upi')}
-                  >
-                    <FaMobileAlt size={12} style={{ marginRight: '0.3rem' }} /> Simulated UPI
-                  </button>
-                </div>
-
-                {payTab === 'card' ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                    <div className={styles.formGroup}>
-                      <label className={styles.formLabel}>CARD NUMBER (Simulated)</label>
-                      <input 
-                        type="text" 
-                        maxLength={19}
-                        value={cardNumber}
-                        onChange={(e) => setCardNumber(e.target.value.replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 '))}
-                        placeholder="4111 2222 3333 4444" 
-                        className={styles.formInput} 
-                        required
-                      />
-                    </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                      <div className={styles.formGroup}>
-                        <label className={styles.formLabel}>EXPIRY DATE</label>
-                        <input 
-                          type="text" 
-                          maxLength={5}
-                          value={cardExpiry}
-                          onChange={(e) => setCardExpiry(e.target.value.replace(/\D/g, '').replace(/^(\d{2})(?=\d)/g, '$1/'))}
-                          placeholder="MM/YY" 
-                          className={styles.formInput} 
-                          required
-                        />
-                      </div>
-                      <div className={styles.formGroup}>
-                        <label className={styles.formLabel}>CVV</label>
-                        <input 
-                          type="password" 
-                          maxLength={3}
-                          value={cardCvv}
-                          onChange={(e) => setCardCvv(e.target.value.replace(/\D/g, ''))}
-                          placeholder="***" 
-                          className={styles.formInput} 
-                          required
-                        />
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className={styles.formGroup}>
-                    <label className={styles.formLabel}>UPI ADDRESS (Simulated)</label>
-                    <input 
-                      type="text" 
-                      value={upiId}
-                      onChange={(e) => setUpiId(e.target.value)}
-                      placeholder="student@okaxis" 
-                      className={styles.formInput} 
-                      required
-                    />
-                  </div>
-                )}
-
-                <button type="submit" className="btn-primary" style={{ padding: '0.85rem', width: '100%', fontSize: '0.95rem', fontWeight: 800, marginTop: '0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}>
-                  <FaShieldAlt /> Authorize Simulated Payment <FaChevronRight size={10} />
-                </button>
-              </form>
-            )}
-
-            {checkoutStep === 'processing' && (
-              <div className={styles.loadingContainer}>
-                <div className={styles.spinner} />
-                <span className={styles.loadingText}>{loaderMessage}</span>
-                <span className={styles.loadingSubtext}>Please do not close this window or click back.</span>
-              </div>
-            )}
-
-            {checkoutStep === 'success' && (
-              <div className={styles.successContainer}>
-                <FaCheckCircle className={styles.successIcon} />
-                <h3 className={styles.successTitle}>Access Unlocked!</h3>
-                <p className={styles.successText}>
-                  Your purchase is complete! Your paid notes, papers, or lectures have been successfully unlocked.
-                </p>
-                <a href={getDirectAccessUrl(checkoutItem)} className="btn-primary" style={{ width: '100%', padding: '0.8rem 1.5rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', fontWeight: 800 }}>
-                  <FaBookOpen /> Access Unlocked Material <FaArrowRight />
-                </a>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

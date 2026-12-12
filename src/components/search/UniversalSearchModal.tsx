@@ -548,7 +548,7 @@ export default function UniversalSearchModal({
           {/* State 3: Error Banner */}
           {!loading && error && (
             <div className={styles.errorState}>
-              <AlertCircle size={28} color="#ef4444" />
+              <AlertCircle size={28} style={{ color: 'var(--error)' }} aria-hidden="true" />
               <p className={styles.noResultsTitle}>{error}</p>
               <button
                 type="button"
@@ -669,7 +669,7 @@ export default function UniversalSearchModal({
                     Get instant step-by-step academic explanations and derivations for &ldquo;{query}&rdquo;
                   </div>
                 </div>
-                <ArrowRight size={16} color="#34d399" />
+                <ArrowRight size={16} style={{ color: 'var(--accent-text)' }} aria-hidden="true" />
               </div>
             </div>
           )}

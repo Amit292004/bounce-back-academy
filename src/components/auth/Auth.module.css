@@ -1,18 +1,16 @@
-/* =========================================================
-   BOUNCE BACK ACADEMY — BLACK & WHITE AUTH DESIGN TOKENS
-   Refined, Luxury SaaS Polish, Tactile Inputs & Flagship CTA
-   ========================================================= */
+/* Hallmark · mode: redesign · genre: editorial · surface: paper · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · weakest: R, constant-width hairline borders with inset focus outlines and 48px aligned control heights */
 
 .form {
   display: flex;
   flex-direction: column;
-  gap: 1.15rem;
+  gap: var(--space-sm);
 }
 
 .formGrid2 {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.95rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-sm);
 }
 
 .gridFull {
@@ -21,66 +19,45 @@
 
 @media (max-width: 600px) {
   .formGrid2 {
-    grid-template-columns: 1fr;
-    gap: 1.15rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-sm);
   }
 }
 
-/* =========================================================
-   FIELDS & LABELS
-   ========================================================= */
 .field {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: var(--space-2xs);
 }
 
 .labelRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-xs);
 }
 
 .label {
-  font-size: 0.8125rem;
-  font-weight: 550;
-  color: #374151;
-  letter-spacing: -0.01em;
-}
-
-:global(html.dark) .label,
-:global(html:not(.light)) .label {
-  color: #d4d4d8;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--foreground);
 }
 
 .forgotLink {
-  font-size: 0.8125rem;
-  font-weight: 450;
-  color: #52525b;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--accent-text);
   text-decoration: none;
-  transition: color 0.15s ease;
+  transition: opacity var(--dur-micro) var(--ease-out);
 }
 
 .forgotLink:hover {
-  color: #111111;
+  opacity: 0.82;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-:global(html.dark) .forgotLink,
-:global(html:not(.light)) .forgotLink {
-  color: #a1a1aa;
-}
-
-:global(html.dark) .forgotLink:hover,
-:global(html:not(.light)) .forgotLink:hover {
-  color: #ffffff;
-}
-
-/* =========================================================
-   TACTILE INPUT SURFACES
-   48px height, 10px radius, inner bevel & glowing focus
-   ========================================================= */
+/* ── Input Surfaces ── */
 .inputWrapper {
   position: relative;
   width: 100%;
@@ -88,278 +65,268 @@
   align-items: center;
 }
 
+.inputIcon {
+  position: absolute;
+  left: var(--space-md);
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  transition: color var(--dur-micro) var(--ease-out);
+  z-index: 2;
+}
+
+.inputWrapper:focus-within .inputIcon {
+  color: var(--foreground);
+}
+
 .input {
   width: 100%;
-  height: 48px;
-  padding: 0 1rem;
-  background-color: #ffffff;
-  border: 1px solid #d1d5db;
-  border-radius: 10px;
-  color: #111827;
+  height: 44px;
+  padding: 0 var(--space-md);
+  background-color: var(--auth-input-bg);
+  border: 1px solid var(--auth-input-border);
+  border-radius: var(--radius-sm);
+  color: var(--foreground);
   font-size: 0.9375rem;
   font-weight: 400;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
-  outline: none;
-  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03);
+  font-family: inherit;
+  outline: 2px solid transparent;
+  outline-offset: -3px;
   box-sizing: border-box;
+  transition: background-color var(--dur-micro) var(--ease-out);
 }
 
 .input::placeholder {
-  color: #9ca3af;
-  font-weight: 400;
-  font-size: 0.875rem;
+  color: var(--muted);
 }
 
-.input:hover:not(:focus):not(:disabled) {
-  border-color: #9ca3af;
+.input:hover:not(:disabled):not(:focus) {
+  background-color: var(--auth-input-hover);
 }
 
-.input:focus {
-  border-color: #000000;
-  box-shadow: 0 0 0 1px #000000, 0 0 12px rgba(0, 0, 0, 0.08);
-  background-color: #ffffff;
+.input:focus,
+.input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -3px;
+  background-color: var(--surface);
 }
 
 .input:disabled {
+  background-color: var(--surface-raised);
+  color: var(--muted);
   opacity: 0.55;
-  background-color: #f9fafb;
   cursor: not-allowed;
 }
 
+.inputWithIcon {
+  padding-left: calc(var(--space-xl) + var(--space-2xs));
+}
+
 .inputHasToggle {
-  padding-right: 2.85rem;
+  padding-right: calc(var(--space-xl) + var(--space-xs));
 }
 
-/* Autofill Fix for Light Mode */
-.input:-webkit-autofill,
-.input:-webkit-autofill:hover,
-.input:-webkit-autofill:focus,
-.input:-webkit-autofill:active {
-  -webkit-box-shadow: 0 0 0 1000px #ffffff inset !important;
-  -webkit-text-fill-color: #111827 !important;
-  caret-color: #111827 !important;
-  border-color: #000000 !important;
-  transition: background-color 5000s ease-in-out 0s;
-}
-
-/* Dark Theme Inputs: Tactile Surface with Inset Bevel */
-:global(html.dark) .input,
-:global(html:not(.light)) .input {
-  background-color: #18181b;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #ffffff;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.03);
-}
-
-:global(html.dark) .input::placeholder,
-:global(html:not(.light)) .input::placeholder {
-  color: #71717a;
-}
-
-:global(html.dark) .input:hover:not(:focus):not(:disabled),
-:global(html:not(.light)) .input:hover:not(:focus):not(:disabled) {
-  border-color: rgba(255, 255, 255, 0.22);
-  background-color: #1c1c20;
-}
-
-:global(html.dark) .input:focus,
-:global(html:not(.light)) .input:focus {
-  border-color: #ffffff;
-  box-shadow: 0 0 0 1px #ffffff, 0 0 14px rgba(255, 255, 255, 0.12);
-  background-color: #1c1c20;
-}
-
-:global(html.dark) .input:-webkit-autofill,
-:global(html:not(.light)) .input:-webkit-autofill,
-:global(html.dark) .input:-webkit-autofill:hover,
-:global(html:not(.light)) .input:-webkit-autofill:hover,
-:global(html.dark) .input:-webkit-autofill:focus,
-:global(html:not(.light)) .input:-webkit-autofill:focus,
-:global(html.dark) .input:-webkit-autofill:active,
-:global(html:not(.light)) .input:-webkit-autofill:active {
-  -webkit-box-shadow: 0 0 0 1000px #18181b inset !important;
-  -webkit-text-fill-color: #ffffff !important;
-  caret-color: #ffffff !important;
-  border-color: #ffffff !important;
-  transition: background-color 5000s ease-in-out 0s;
-}
-
-/* =========================================================
-   CUSTOM SELECT DROPDOWN
-   ========================================================= */
-select.input {
-  appearance: none;
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
-  background-repeat: no-repeat !important;
-  background-position: calc(100% - 1rem) center !important;
-  background-size: 14px 14px !important;
-  padding-right: 2.5rem;
+.selectTrigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
   cursor: pointer;
+  padding-right: calc(var(--space-xl) + var(--space-2xs));
 }
 
-select.input option {
-  background-color: #ffffff;
-  color: #111827;
-  padding: 0.5rem;
+.selectTriggerOpen {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -3px;
+  background-color: var(--surface);
 }
 
-:global(html.dark) select.input,
-:global(html:not(.light)) select.input {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+.selectValue {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--foreground);
 }
 
-:global(html.dark) select.input option,
-:global(html:not(.light)) select.input option {
-  background-color: #18181b;
-  color: #ffffff;
-}
-
-/* =========================================================
-   PASSWORD VISIBILITY TOGGLE (FUNCTIONAL ICON)
-   ========================================================= */
-.passwordToggle {
+.selectArrow {
   position: absolute;
-  right: 0.5rem;
+  right: var(--space-md);
   top: 50%;
   transform: translateY(-50%);
-  width: 32px;
-  height: 32px;
+  color: var(--foreground);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 2;
+  transition: transform var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+
+.selectArrowOpen {
+  transform: translateY(-50%) rotate(180deg);
+}
+
+.selectMenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 50;
+  margin: 0;
+  padding: var(--space-2xs);
+  list-style: none;
+  background-color: var(--surface-elevated);
+  border: 1px solid var(--surface-border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  max-height: 240px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.selectOption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  padding: 9px var(--space-sm);
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+  font-weight: 450;
+  color: var(--foreground);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+
+.selectOptionActive,
+.selectOption:hover {
+  background-color: var(--surface-hover);
+}
+
+.selectOptionSelected {
+  background-color: var(--accent-soft);
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.selectOptionSelected:hover,
+.selectOptionSelected.selectOptionActive {
+  background-color: var(--accent-soft);
+}
+
+.selectOptionCheck {
+  flex-shrink: 0;
+  color: var(--accent-text);
+}
+
+.passwordToggle {
+  position: absolute;
+  right: var(--space-2xs);
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
   background: transparent;
   border: none;
-  color: #71717a;
+  color: var(--muted);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 7px;
-  transition: all 0.15s ease;
+  border-radius: var(--radius-xs);
   z-index: 2;
-  outline: none;
+  transition: color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+}
+
+.passwordToggle::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--space-2xs) * -1);
 }
 
 .passwordToggle:hover {
-  color: #111111;
-  background: rgba(0, 0, 0, 0.05);
+  color: var(--foreground);
+  background-color: var(--surface-hover);
 }
 
 .passwordToggle:focus-visible {
-  outline: 2px solid #000000;
+  outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }
 
-:global(html.dark) .passwordToggle,
-:global(html:not(.light)) .passwordToggle {
-  color: #a1a1aa;
-}
-
-:global(html.dark) .passwordToggle:hover,
-:global(html:not(.light)) .passwordToggle:hover {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.08);
-}
-
-:global(html.dark) .passwordToggle:focus-visible,
-:global(html:not(.light)) .passwordToggle:focus-visible {
-  outline: 2px solid #ffffff;
-}
-
-/* =========================================================
-   PRIMARY BUTTON: FLAGSHIP SAAS CTA (HIGH CONTRAST)
-   Tactile Micro-Lift, Crisp Inset Shadow, 48px Height
-   ========================================================= */
+/* ── Submit CTA ── */
 .submitBtn {
   width: 100%;
-  height: 48px;
-  padding: 0 1.25rem;
-  background-color: #000000;
-  color: #ffffff;
-  border: 1px solid #000000;
-  border-radius: 10px;
+  height: 44px;
+  padding: 0 var(--space-lg);
+  background-color: var(--foreground);
+  color: var(--background);
+  border: 1px solid var(--foreground);
+  border-radius: var(--radius-sm);
   font-size: 0.9375rem;
   font-weight: 600;
-  letter-spacing: -0.01em;
   cursor: pointer;
-  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
-  margin-top: 0.35rem;
+  margin-top: var(--space-2xs);
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  outline: none;
+  gap: var(--space-xs);
+  white-space: nowrap;
   box-sizing: border-box;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1), 0 4px 12px rgba(0, 0, 0, 0.1);
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    transform var(--dur-micro) var(--ease-out);
 }
 
 .submitBtn:hover:not(:disabled) {
-  background-color: #1f1f1f;
-  border-color: #1f1f1f;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  background-color: var(--primary-hover);
+  color: var(--primary-foreground);
 }
 
 .submitBtn:active:not(:disabled) {
-  background-color: #111111;
-  transform: translateY(0);
+  transform: scale(0.99);
 }
 
 .submitBtn:focus-visible {
-  outline: 2px solid #000000;
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
 .submitBtn:disabled {
-  opacity: 0.6;
+  background-color: var(--surface-card);
+  color: var(--muted);
+  border-color: var(--surface-border);
+  opacity: 0.55;
   cursor: not-allowed;
-  transform: none !important;
 }
 
-:global(html.dark) .submitBtn,
-:global(html:not(.light)) .submitBtn {
-  background-color: #ffffff;
-  color: #000000;
-  border-color: #ffffff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 14px rgba(255, 255, 255, 0.14);
+.submitArrow {
+  transition: transform var(--dur-micro) var(--ease-out);
 }
 
-:global(html.dark) .submitBtn:hover:not(:disabled),
-:global(html:not(.light)) .submitBtn:hover:not(:disabled) {
-  background-color: #f4f4f5;
-  border-color: #f4f4f5;
-  transform: translateY(-1px);
-  box-shadow: 0 6px 22px rgba(255, 255, 255, 0.24);
-}
-
-:global(html.dark) .submitBtn:active:not(:disabled),
-:global(html:not(.light)) .submitBtn:active:not(:disabled) {
-  background-color: #e4e4e7;
-  transform: translateY(0);
-}
-
-:global(html.dark) .submitBtn:focus-visible,
-:global(html:not(.light)) .submitBtn:focus-visible {
-  outline: 2px solid #ffffff;
+.submitBtn:hover:not(:disabled) .submitArrow {
+  transform: translateX(2px);
 }
 
 .spinner {
   width: 16px;
   height: 16px;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  border-top-color: #ffffff;
+  border: 2px solid var(--surface-border-strong);
+  border-top-color: var(--background);
   border-radius: 50%;
   animation: spin 0.6s linear infinite;
 }
 
-:global(html.dark) .spinner,
-:global(html:not(.light)) .spinner {
-  border: 2px solid rgba(0, 0, 0, 0.2);
-  border-top-color: #000000;
-}
-
 .pageSpinner {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   border: 2.5px solid var(--surface-border);
   border-top-color: var(--foreground);
   border-radius: 50%;
@@ -372,249 +339,207 @@ select.input option {
   }
 }
 
-/* =========================================================
-   DIVIDER & GOOGLE SSO WRAPPER
-   ========================================================= */
+/* ── Divider & Google SSO ── */
 .divider {
   display: flex;
   align-items: center;
-  margin: 1.25rem 0;
-  color: #52525b;
-  font-size: 0.6875rem;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  font-weight: 600;
+  margin: var(--space-sm) 0;
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 500;
 }
 
 .divider::before,
 .divider::after {
   content: '';
   flex: 1;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.12);
-}
-
-:global(html.dark) .divider::before,
-:global(html:not(.light)) .divider::before,
-:global(html.dark) .divider::after,
-:global(html:not(.light)) .divider::after {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  border-bottom: 1px solid var(--surface-border);
 }
 
 .divider span {
-  padding: 0 0.85rem;
+  padding: 0 var(--space-sm);
 }
 
-:global(html.dark) .divider span,
-:global(html:not(.light)) .divider span {
-  color: #a1a1aa;
-}
-
-/* Google OAuth Full-Width Alignment */
 .googleWrapper {
-  display: flex;
-  justify-content: center;
-  align-items: center;
   width: 100%;
-  min-height: 44px;
-}
-
-.googleWrapper > div {
-  width: 100% !important;
-  display: flex !important;
-  justify-content: center !important;
-}
-
-.googleWrapper iframe {
-  width: 100% !important;
-  max-width: 100% !important;
-  margin: 0 auto !important;
-  border-radius: 9px !important;
-}
-
-/* =========================================================
-   STATUS ALERTS & VALIDATION
-   ========================================================= */
-.alertError {
   display: flex;
-  align-items: flex-start;
-  gap: 0.6rem;
-  padding: 0.75rem 0.95rem;
-  background: #fef2f2;
-  border: 1px solid #fee2e2;
-  border-radius: 9px;
-  color: #991b1b;
-  font-size: 0.8125rem;
-  line-height: 1.45;
-  font-weight: 450;
+  align-items: center;
+  justify-content: center;
 }
 
-:global(html.dark) .alertError,
-:global(html:not(.light)) .alertError {
-  background: #1c1012;
-  border-color: #450a0a;
-  color: #fca5a5;
-}
-
-.alertSuccess {
+.googleBtn {
+  width: 100%;
+  height: 44px;
+  padding: 0 var(--space-lg);
+  background-color: var(--auth-input-bg);
+  color: var(--foreground);
+  border: 1px solid var(--auth-input-border);
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
   display: flex;
-  align-items: flex-start;
-  gap: 0.6rem;
-  padding: 0.75rem 0.95rem;
-  background: #f0fdf4;
-  border: 1px solid #dcfce7;
-  border-radius: 9px;
-  color: #166534;
-  font-size: 0.8125rem;
-  line-height: 1.45;
-  font-weight: 450;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  white-space: nowrap;
+  box-sizing: border-box;
+  box-shadow: var(--shadow-sm);
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out),
+    transform var(--dur-micro) var(--ease-out);
 }
 
-:global(html.dark) .alertSuccess,
-:global(html:not(.light)) .alertSuccess {
-  background: #0f1e14;
-  border-color: #14532d;
-  color: #86efac;
+.googleBtn:hover:not(:disabled) {
+  background-color: var(--auth-input-hover);
+  border-color: var(--surface-border-strong);
 }
 
+.googleBtn:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.googleBtn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.googleBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.googleIcon {
+  flex-shrink: 0;
+  display: block;
+}
+
+/* ── Status Alerts ── */
+.alertError,
+.alertSuccess,
 .alertWarning {
   display: flex;
   align-items: flex-start;
-  gap: 0.6rem;
-  padding: 0.75rem 0.95rem;
-  background: #fffbeb;
-  border: 1px solid #fef3c7;
-  border-radius: 9px;
-  color: #92400e;
-  font-size: 0.8125rem;
-  line-height: 1.45;
-  font-weight: 450;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  font-weight: 500;
 }
 
-:global(html.dark) .alertWarning,
-:global(html:not(.light)) .alertWarning {
-  background: #1c1917;
-  border-color: #44403c;
-  color: #fde68a;
+.alertIcon {
+  flex-shrink: 0;
+  margin-top: 2px;
 }
 
-/* =========================================================
-   OTP DIGIT ENTRY GROUP
-   ========================================================= */
+.alertError {
+  background-color: var(--error-soft);
+  border: 1px solid var(--error-border);
+  color: var(--error);
+}
+
+.alertSuccess {
+  background-color: var(--success-soft);
+  border: 1px solid var(--success-border);
+  color: var(--success);
+}
+
+.alertWarning {
+  background-color: var(--warning-soft);
+  border: 1px solid var(--warning-border);
+  color: var(--warning);
+}
+
+/* ── OTP Digits (Responsive to 320px viewports) ── */
 .otpGroup {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--space-xs);
   justify-content: center;
-  margin: 1.15rem 0;
+  margin: var(--space-md) 0;
+  max-width: 100%;
 }
 
 .otpDigit {
-  width: 48px;
-  height: 52px;
+  width: clamp(38px, 12vw, 48px);
+  height: clamp(46px, 13vw, 52px);
   text-align: center;
-  font-size: 1.35rem;
-  font-weight: 600;
-  border-radius: 10px;
-  border: 1px solid #d1d5db;
-  background: #ffffff;
-  color: #111827;
-  outline: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  font-family: var(--font-mono);
+  font-size: 1.25rem;
+  font-weight: 700;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--auth-input-border);
+  background-color: var(--auth-input-bg);
+  color: var(--foreground);
+  outline: 2px solid transparent;
+  outline-offset: -3px;
+  transition: background-color var(--dur-micro) var(--ease-out);
   box-sizing: border-box;
+  font-variant-numeric: tabular-nums;
 }
 
-.otpDigit:focus {
-  border-color: #000000;
-  box-shadow: 0 0 0 1px #000000, 0 0 12px rgba(0, 0, 0, 0.1);
+.otpDigit:focus,
+.otpDigit:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -3px;
+  background-color: var(--surface);
 }
 
-:global(html.dark) .otpDigit,
-:global(html:not(.light)) .otpDigit {
-  background: #18181b;
-  border-color: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
-}
-
-:global(html.dark) .otpDigit:focus,
-:global(html:not(.light)) .otpDigit:focus {
-  border-color: #ffffff;
-  box-shadow: 0 0 0 1px #ffffff, 0 0 14px rgba(255, 255, 255, 0.16);
-}
-
-/* =========================================================
-   ACCOUNT SWITCHING ROW (INTENTIONAL MOBILE WRAPPING)
-   ========================================================= */
-.switchAuthRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35rem 0.45rem;
-  margin-top: 1.65rem;
-  text-align: center;
-  font-size: 0.875rem;
-  line-height: 1.5;
-}
-
-.switchAuthPrompt {
-  color: #6b7280;
-}
-
-:global(html.dark) .switchAuthPrompt,
-:global(html:not(.light)) .switchAuthPrompt {
-  color: #a1a1aa;
-}
-
-.switchAuthLink {
-  color: #111111;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  white-space: nowrap;
-  transition: opacity 0.15s ease;
-}
-
-:global(html.dark) .switchAuthLink,
-:global(html:not(.light)) .switchAuthLink {
-  color: #ffffff;
-}
-
-.switchAuthLink:hover {
-  opacity: 0.8;
-}
-
-/* Backwards compatibility aliases */
+/* ── Footer / Switch Links ── */
+.switchAuthRow,
 .cardFooter {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem 0.45rem;
-  margin-top: 1.65rem;
+  gap: var(--space-2xs) var(--space-xs);
+  margin-top: var(--space-md);
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--surface-border);
   text-align: center;
   font-size: 0.875rem;
-  color: #6b7280;
+  line-height: 1.5;
 }
 
-:global(html.dark) .cardFooter,
-:global(html:not(.light)) .cardFooter {
-  color: #a1a1aa;
+.switchAuthPrompt,
+.cardFooter {
+  color: var(--secondary);
 }
 
+.switchAuthLink,
 .actionLink {
-  color: #111111;
+  color: var(--foreground);
   font-weight: 600;
   text-decoration: underline;
+  text-decoration-color: var(--accent-border);
   text-underline-offset: 3px;
   white-space: nowrap;
-  transition: opacity 0.15s ease;
+  transition: color var(--dur-micro) var(--ease-out);
 }
 
-:global(html.dark) .actionLink,
-:global(html:not(.light)) .actionLink {
-  color: #ffffff;
-}
-
+.switchAuthLink:hover,
 .actionLink:hover {
-  opacity: 0.8;
+  color: var(--accent-text);
+}
+
+@media (max-width: 600px) {
+  .input {
+    font-size: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .input,
+  .inputIcon,
+  .selectArrow,
+  .selectOption,
+  .passwordToggle,
+  .submitBtn,
+  .submitArrow,
+  .googleBtn,
+  .otpDigit {
+    transition: none;
+  }
 }

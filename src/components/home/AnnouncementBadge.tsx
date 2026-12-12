@@ -24,16 +24,18 @@ export default function AnnouncementBadge() {
   if (!hasNew) return null;
 
   return (
-    <span style={{ 
-      position: 'absolute', 
-      top: '-4px', 
-      right: '-4px', 
-      width: '12px', 
-      height: '12px', 
-      background: '#ef4444', 
-      borderRadius: '50%', 
-      boxShadow: '0 0 10px rgba(239, 68, 68, 0.6)',
-      border: '2px solid var(--background)' 
-    }}></span>
+    <span
+      aria-hidden="true"
+      style={{
+        position: 'absolute',
+        top: '-4px',
+        right: '-4px',
+        width: '10px',
+        height: '10px',
+        background: 'var(--notify-badge)',
+        borderRadius: '50%',
+        border: '2px solid var(--background)',
+      }}
+    />
   );
 }
