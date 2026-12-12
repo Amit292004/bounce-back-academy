@@ -17,6 +17,7 @@ import { logger } from '@/lib/logger';
 import type { Metadata } from 'next';
 import { getActiveHeroAd, getActiveHeroAds } from '@/lib/adConfig';
 import { getCachedHeroAds, getCachedHomePublicData } from '@/lib/publicCache';
+import { buildHomePageJsonLd, serializeJsonLd } from '@/lib/seo';
 
 export const metadata: Metadata = {
   title: {
@@ -83,8 +84,15 @@ export default async function Home() {
     logger.error('Failed to fetch initial data:', error);
   }
 
+  const homeJsonLd = serializeJsonLd(buildHomePageJsonLd());
+
   return (
     <div className={styles.page} data-home-page>
+      <script
+        id="home-json-ld"
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: homeJsonLd }}
+      />
       <HomeScrollEffects />
       {/* Top Banner */}
       {bannerMessage && (

@@ -1618,7 +1618,22 @@ function AskClientInner() {
 
 export default function AskClient() {
   return (
-    <Suspense fallback={<div style={{ minHeight: '60vh', padding: '4rem 1rem', textAlign: 'center', opacity: 0.6 }}>Loading AI Tutor...</div>}>
+    <Suspense
+      fallback={
+        <main style={{ maxWidth: 900, margin: '0 auto', padding: '4rem 1.25rem' }}>
+          <h1>AI Tutor &amp; Doubt Solver</h1>
+          <p style={{ marginTop: '0.75rem', opacity: 0.78 }}>
+            Ask any academic question from NBSE Classes 8–12, JEE, NEET, or CUET and get step-by-step explanations instantly.
+          </p>
+          <nav aria-label="Study resources" style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', marginTop: '1.5rem' }}>
+            <Link href="/notes">Study Notes</Link>
+            <Link href="/papers">Question Papers</Link>
+            <Link href="/videos">Video Lectures</Link>
+            <Link href="/quiz">Practice Quizzes</Link>
+          </nav>
+        </main>
+      }
+    >
       <AskClientInner />
     </Suspense>
   );

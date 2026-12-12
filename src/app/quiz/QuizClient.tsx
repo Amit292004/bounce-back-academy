@@ -1317,8 +1317,11 @@ export default function StudentQuizPage() {
     <Suspense
       fallback={
         <div className={styles.loadingContainer}>
+          <h1>Practice Quizzes &amp; Mock Tests</h1>
+          <p>
+            Interactive chapter-wise MCQ quizzes and mock tests for NBSE Classes 8 to 12, CUET, JEE, and NEET.
+          </p>
           <div className={styles.spinner} />
-          <p>Loading dynamic quiz modules…</p>
         </div>
       }
     >

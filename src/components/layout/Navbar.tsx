@@ -282,7 +282,7 @@ export default function Navbar() {
       <header className={`${styles.header} ${scrolled ? styles.scrolled : ''}`}>
         <div className={styles.inner}>
           {/* Brand Wordmark */}
-          <Link href="/?noredirect=true" className={styles.logoLink} aria-label="Bounce Back Academy home">
+          <Link href="/" className={styles.logoLink} aria-label="Bounce Back Academy home">
             <Image src={siteLogo || '/logo.png'} alt="" width={30} height={30} className={styles.logoImg} />
             <span className={styles.logoText}>Bounce Back Academy</span>
           </Link>
@@ -327,21 +327,38 @@ export default function Navbar() {
               {hasNewAnnouncement && <span className={styles.dot} role="status" aria-label="New announcements available" />}
             </Link>
 
-            {megaOpen && (
-              <div className={styles.mega} role="menu" aria-label={megaOpen === 'resources' ? 'Resources menu' : 'Platform menu'}>
-                <div className={styles.megaGrid}>
-                  {(megaOpen === 'resources' ? resources : platform).map((item) => (
-                    <Link key={item.href} href={item.href} className={styles.megaItem} role="menuitem" onClick={() => setMegaOpen(null)}>
-                      <div className={styles.megaIcon}>{item.icon}</div>
-                      <div className={styles.megaText}>
-                        <div className={styles.megaLabel}>{item.label}</div>
-                        <div className={styles.megaDesc}>{item.desc}</div>
-                      </div>
-                    </Link>
-                  ))}
+            {(['resources', 'platform'] as const).map((group) => {
+              const isOpen = megaOpen === group;
+              const items = group === 'resources' ? resources : platform;
+              return (
+                <div
+                  key={group}
+                  className={`${styles.mega} ${isOpen ? styles.megaOpen : styles.megaHidden}`}
+                  role="menu"
+                  aria-label={group === 'resources' ? 'Resources menu' : 'Platform menu'}
+                  aria-hidden={!isOpen}
+                >
+                  <div className={styles.megaGrid}>
+                    {items.map((item) => (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className={styles.megaItem}
+                        role="menuitem"
+                        tabIndex={isOpen ? undefined : -1}
+                        onClick={() => setMegaOpen(null)}
+                      >
+                        <div className={styles.megaIcon}>{item.icon}</div>
+                        <div className={styles.megaText}>
+                          <div className={styles.megaLabel}>{item.label}</div>
+                          <div className={styles.megaDesc}>{item.desc}</div>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })}
           </nav>
 
           {/* Desktop Search */}
@@ -542,7 +559,7 @@ export default function Navbar() {
           {/* Region 1: Drawer Header */}
           <div className={styles.drawerHeader}>
             <Link
-              href="/?noredirect=true"
+              href="/"
               className={styles.drawerLogoLink}
               onClick={() => setMenuOpen(false)}
             >

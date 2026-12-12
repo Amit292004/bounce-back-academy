@@ -1,24 +1,49 @@
 import type { Metadata } from 'next';
 import { getCachedInitialNotes } from '@/lib/publicCache';
+import { buildCollectionPageJsonLd, serializeJsonLd, SITE_URL } from '@/lib/seo';
 import NotesClient from './NotesClient';
 
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Free NBSE Notes – Classes 8 to 12',
+  title: 'Study Notes (Classes 8–12)',
   description:
-    'Download free NBSE study notes for Class 8, 9, 10, 11 & 12 — Maths, Science, English and more. Quality notes by Amit Sharma, Bounce Back Academy.',
-  alternates: { canonical: 'https://bouncebackacademy.vercel.app/notes' },
+    'Download free NBSE study notes for Classes 8, 9, 10, 11 & 12 — Maths, Science, English, CUET, JEE & NEET by Amit Sharma.',
+  alternates: { canonical: `${SITE_URL}/notes` },
   openGraph: {
-    title: 'Free NBSE Notes – Classes 8 to 12 | Bounce Back Academy',
+    title: 'Study Notes (Classes 8–12) | Bounce Back Academy',
     description:
-      'Download free NBSE study notes for Class 8, 9, 10, 11 & 12 — Maths, Science, English and more.',
-    url: 'https://bouncebackacademy.vercel.app/notes',
+      'Download free chapter-wise NBSE study notes for Classes 8 to 12, CUET, JEE & NEET.',
+    url: `${SITE_URL}/notes`,
+    siteName: 'Bounce Back Academy',
+    locale: 'en_IN',
     type: 'website',
   },
 };
 
 export default async function NotesPage() {
   const initialNotes = await getCachedInitialNotes();
-  return <NotesClient initialNotes={initialNotes} />;
+  const jsonLd = serializeJsonLd(
+    buildCollectionPageJsonLd({
+      name: 'Study Notes – Bounce Back Academy',
+      description:
+        'Free chapter-wise NBSE study notes for Classes 8 to 12, CUET, JEE, and NEET.',
+      path: '/notes',
+      crumbs: [
+        { name: 'Home', path: '/' },
+        { name: 'Study Notes', path: '/notes' },
+      ],
+    })
+  );
+
+  return (
+    <>
+      <script
+        id="notes-json-ld"
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLd }}
+      />
+      <NotesClient initialNotes={initialNotes} />
+    </>
+  );
 }

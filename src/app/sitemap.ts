@@ -1,51 +1,45 @@
 import { MetadataRoute } from 'next';
 import prisma from '@/lib/prisma';
-import { logger } from '@/lib/logger'
-
+import { logger } from '@/lib/logger';
+import { DEFAULT_COURSE_HUBS, SITE_URL } from '@/lib/seo';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const base = 'https://bouncebackacademy.vercel.app';
+  const base = SITE_URL;
   const now = new Date();
 
-  // Fetch courses (classes) to create clean, dedicated class hub URLs
-  let courses: { id: string; name: string }[] = [];
+  let dbCourses: { name: string }[] = [];
 
   try {
-    courses = await prisma.course.findMany({ select: { id: true, name: true } });
+    dbCourses = await prisma.course.findMany({ select: { name: true } });
   } catch (error) {
-    logger.error("Error fetching data for sitemap:", error);
+    logger.error('Error fetching data for sitemap:', error);
   }
 
+  // Only include canonical, HTTP-200 indexable pages (no redirect aliases or duplicates)
   const sitemapEntries: MetadataRoute.Sitemap = [
     {
       url: base,
       lastModified: now,
-      changeFrequency: 'weekly',
+      changeFrequency: 'daily',
       priority: 1.0,
     },
     {
-      url: `${base}/school`,
+      url: `${base}/notes`,
       lastModified: now,
       changeFrequency: 'daily',
       priority: 0.95,
     },
     {
-      url: `${base}/exams`,
+      url: `${base}/papers`,
       lastModified: now,
       changeFrequency: 'daily',
       priority: 0.95,
     },
     {
-      url: `${base}/skills`,
+      url: `${base}/videos`,
       lastModified: now,
-      changeFrequency: 'daily',
+      changeFrequency: 'weekly',
       priority: 0.9,
-    },
-    {
-      url: `${base}/library`,
-      lastModified: now,
-      changeFrequency: 'daily',
-      priority: 0.95,
     },
     {
       url: `${base}/courses`,
@@ -60,64 +54,46 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.9,
     },
     {
-      url: `${base}/notes`,
-      lastModified: now,
-      changeFrequency: 'daily',
-      priority: 0.9,
-    },
-    {
-      url: `${base}/papers`,
-      lastModified: now,
-      changeFrequency: 'daily',
-      priority: 0.9,
-    },
-    {
-      url: `${base}/videos`,
-      lastModified: now,
-      changeFrequency: 'weekly',
-      priority: 0.85,
-    },
-    {
       url: `${base}/quiz`,
       lastModified: now,
       changeFrequency: 'weekly',
-      priority: 0.85,
+      priority: 0.9,
     },
     {
-      url: `${base}/ask`,
+      url: `${base}/library`,
       lastModified: now,
-      changeFrequency: 'weekly',
-      priority: 0.8,
+      changeFrequency: 'daily',
+      priority: 0.9,
     },
     {
       url: `${base}/premium`,
       lastModified: now,
       changeFrequency: 'daily',
-      priority: 0.8,
+      priority: 0.85,
     },
     {
       url: `${base}/announcements`,
       lastModified: now,
       changeFrequency: 'daily',
-      priority: 0.7,
+      priority: 0.75,
     },
     {
       url: `${base}/forum`,
       lastModified: now,
       changeFrequency: 'daily',
-      priority: 0.7,
+      priority: 0.75,
     },
     {
       url: `${base}/reviews`,
       lastModified: now,
       changeFrequency: 'weekly',
-      priority: 0.6,
+      priority: 0.65,
     },
     {
       url: `${base}/contact`,
       lastModified: now,
       changeFrequency: 'monthly',
-      priority: 0.6,
+      priority: 0.65,
     },
     {
       url: `${base}/privacy`,
@@ -133,15 +109,24 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
   ];
 
-  // Dynamically add clean authoritative URLs for each Class Hub (Class 8, 9, 10, 11, 12, CUET, JEE, NEET)
-  courses.forEach((course) => {
+  // Merge DB courses with canonical fallback hubs so class pages are always indexed
+  const seenHubs = new Set<string>();
+  const allHubs = [...DEFAULT_COURSE_HUBS, ...dbCourses.map((c) => c.name)];
+
+  for (const rawName of allHubs) {
+    const trimmed = rawName.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seenHubs.has(key)) continue;
+    seenHubs.add(key);
+
     sitemapEntries.push({
-      url: `${base}/class/${encodeURIComponent(course.name)}`,
+      url: `${base}/class/${encodeURIComponent(trimmed)}`,
       lastModified: now,
       changeFrequency: 'weekly',
       priority: 0.85,
     });
-  });
+  }
 
   return sitemapEntries;
 }

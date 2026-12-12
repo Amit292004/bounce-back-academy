@@ -6,6 +6,7 @@ import PWARegistration from "@/components/PWARegistration";
 import { CartProvider } from "@/context/CartContext";
 import CartDrawer from "@/components/cart/CartDrawer";
 import CartToast from "@/components/cart/CartToast";
+import { buildSiteGraphJsonLd, serializeJsonLd, SITE_URL } from "@/lib/seo";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -19,11 +20,11 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     description: defaultDesc,
     applicationName: "Bounce Back Academy",
-    metadataBase: new URL("https://bouncebackacademy.vercel.app"),
+    metadataBase: new URL(SITE_URL),
     openGraph: {
       title: "Bounce Back Academy",
       description: defaultDesc,
-      url: "https://bouncebackacademy.vercel.app",
+      url: SITE_URL,
       siteName: "Bounce Back Academy",
       images: [{ url: "/logo.png" }],
       locale: "en_IN",
@@ -39,6 +40,9 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     verification: {
       google: "RD88kClebuq3g0JxmGSaFloIen2rk_aCSH7ge3nSJwg",
+      ...(process.env.NEXT_PUBLIC_BING_VERIFICATION
+        ? { other: { "msvalidate.01": process.env.NEXT_PUBLIC_BING_VERIFICATION } }
+        : {}),
     },
     appleWebApp: {
       capable: true,
@@ -63,75 +67,7 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const jsonLd = JSON.stringify([
-    {
-      "@context": "https://schema.org",
-      "@type": "WebSite",
-      "@id": "https://bouncebackacademy.vercel.app/#website",
-      "name": "Bounce Back Academy",
-      "alternateName": ["Bounce Back", "BBA"],
-      "url": "https://bouncebackacademy.vercel.app/",
-      "potentialAction": {
-        "@type": "SearchAction",
-        "target": {
-          "@type": "EntryPoint",
-          "urlTemplate": "https://bouncebackacademy.vercel.app/notes?q={search_term_string}"
-        },
-        "query-input": "required name=search_term_string"
-      }
-    },
-    {
-      "@context": "https://schema.org",
-      "@type": "EducationalOrganization",
-      "@id": "https://bouncebackacademy.vercel.app/#organization",
-      "name": "Bounce Back Academy",
-      "alternateName": ["Bounce Back", "BBA"],
-      "url": "https://bouncebackacademy.vercel.app/",
-      "logo": "https://bouncebackacademy.vercel.app/logo.png",
-      "image": "https://bouncebackacademy.vercel.app/logo.png",
-      "description": "Free NBSE study material for Classes 8 to 12, CUET, JEE & NEET. Download question papers, notes, and watch video lectures by Amit Sharma.",
-      "founder": {
-        "@id": "https://bouncebackacademy.vercel.app/#founder"
-      },
-      "contactPoint": {
-        "@type": "ContactPoint",
-        "contactType": "customer support",
-        "email": "bouncebackacademy.edu@gmail.com",
-        "telephone": "+91-7628024274",
-        "availableLanguage": ["English", "Hindi"]
-      },
-      "sameAs": [
-        "https://wa.me/917628024274",
-        "https://www.instagram.com/bouncebackacdemy",
-        "https://www.youtube.com/@BounceBackAcademy",
-        "https://www.linkedin.com/in/amit-sharma-142a26359/",
-        "https://t.me/amit292004"
-      ]
-    },
-    {
-      "@context": "https://schema.org",
-      "@type": "Person",
-      "@id": "https://bouncebackacademy.vercel.app/#founder",
-      "name": "Amit Sharma",
-      "givenName": "Amit",
-      "familyName": "Sharma",
-      "jobTitle": "Founder & Educator",
-      "image": "https://bouncebackacademy.vercel.app/amit-sharma.jpg",
-      "telephone": "+91-7628024274",
-      "email": "bouncebackacademy.edu@gmail.com",
-      "url": "https://bouncebackacademy.vercel.app/contact",
-      "worksFor": {
-        "@id": "https://bouncebackacademy.vercel.app/#organization"
-      },
-      "sameAs": [
-        "https://wa.me/917628024274",
-        "https://www.instagram.com/bouncebackacdemy",
-        "https://www.youtube.com/@BounceBackAcademy",
-        "https://www.linkedin.com/in/amit-sharma-142a26359/",
-        "https://t.me/amit292004"
-      ]
-    }
-  ]).replace(/</g, '\\u003c');
+  const jsonLd = serializeJsonLd(buildSiteGraphJsonLd());
 
   return (
     <html

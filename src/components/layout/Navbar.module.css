@@ -167,8 +167,20 @@
   z-index: 300;
   min-width: 480px;
   max-width: calc(100vw - 32px);
-  animation: megaDrop var(--dur-short) var(--ease-out) forwards;
   transform-origin: top left;
+}
+
+.megaOpen {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+  animation: megaDrop var(--dur-short) var(--ease-out) forwards;
+}
+
+.megaHidden {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
 }
 
 @keyframes megaDrop {

@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import ClassDashboard from "./ClassDashboard";
 import type { Metadata } from 'next';
+import { absoluteUrl, buildBreadcrumbJsonLd, serializeJsonLd, SITE_URL } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
 
@@ -182,13 +183,39 @@ export default async function ClassHub({ params }: Props) {
       subject.quizzes.length > 0
   );
 
+  const classPath = `/class/${encodeURIComponent(dbClassName)}`;
+  const classJsonLd = serializeJsonLd([
+    buildBreadcrumbJsonLd([
+      { name: 'Home', path: '/' },
+      { name: 'Courses', path: '/courses' },
+      { name: displayTitle, path: classPath },
+    ]),
+    {
+      '@context': 'https://schema.org',
+      '@type': 'Course',
+      name: `${displayTitle} Study Hub`,
+      description: `Free study material, chapter notes, question papers, video lectures, and quizzes for ${displayTitle}.`,
+      url: absoluteUrl(classPath),
+      provider: {
+        '@id': `${SITE_URL}/#organization`,
+      },
+    },
+  ]);
+
   return (
-    <ClassDashboard
-      className={dbClassName}
-      displayTitle={displayTitle}
-      subjects={activeSubjects}
-      announcements={announcements}
-      premiumItems={premiumItems}
-    />
+    <>
+      <script
+        id="class-hub-json-ld"
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: classJsonLd }}
+      />
+      <ClassDashboard
+        className={dbClassName}
+        displayTitle={displayTitle}
+        subjects={activeSubjects}
+        announcements={announcements}
+        premiumItems={premiumItems}
+      />
+    </>
   );
 }
