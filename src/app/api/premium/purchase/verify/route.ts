@@ -5,11 +5,9 @@ import { verifyToken } from '@/lib/auth';
 import { logger } from '@/lib/logger';
 import { checkRateLimit } from '@/lib/rateLimit';
 import {
-  isCashfreeConfigured,
-  getCashfreeBaseUrl,
   isSimulationAllowed,
-  verifyOrderAmountMatch,
   sanitizeOrderId,
+  verifyCashfreeGatewayOrder,
 } from '@/lib/paymentSecurity';
 
 export const dynamic = 'force-dynamic';
@@ -45,151 +43,169 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Invalid JSON request format' }, { status: 400 });
     }
 
-    const { premiumItemId, cashfreeOrderId, simulatedConfirm } = body;
+    const { premiumItemId, orderId, cashfreeOrderId, simulatedConfirm } = body;
+    const targetOrderId = sanitizeOrderId(orderId || cashfreeOrderId);
 
-    if (!premiumItemId || typeof premiumItemId !== 'string') {
+    const dbOrder = targetOrderId
+      ? await prisma.order.findFirst({
+          where: {
+            OR: [{ id: targetOrderId }, { gatewayOrderId: targetOrderId }],
+          },
+          include: {
+            items: true,
+          },
+        })
+      : null;
+
+    if (dbOrder && dbOrder.userId !== userId) {
+      logger.warn(`Unauthorized verification attempt on single-item order ${targetOrderId} by user ${userId}`);
+      return NextResponse.json({ error: 'Unauthorized order access.' }, { status: 403 });
+    }
+
+    const resolvedItemId =
+      typeof premiumItemId === 'string' && premiumItemId.trim().length > 0
+        ? premiumItemId.trim()
+        : dbOrder?.items?.[0]?.premiumItemId;
+
+    if (!resolvedItemId) {
       return NextResponse.json({ error: 'Premium Item ID is required.' }, { status: 400 });
     }
 
     // Verify product exists
     const premiumItem = await prisma.premiumItem.findUnique({
-      where: { id: premiumItemId }
+      where: { id: resolvedItemId }
     });
 
     if (!premiumItem) {
       return NextResponse.json({ error: 'Premium listing was not found.' }, { status: 404 });
     }
 
-    // Idempotent Check: If user already owns it, return success immediately
+    // Idempotent Check: If user already owns it, ensure order/cart are reconciled and return success
     const existingPurchase = await prisma.purchase.findUnique({
       where: {
         userId_premiumItemId: {
           userId,
-          premiumItemId,
+          premiumItemId: resolvedItemId,
         },
       },
     });
 
     if (existingPurchase) {
+      if (dbOrder && dbOrder.status === 'PENDING') {
+        await prisma.order.update({
+          where: { id: dbOrder.id },
+          data: { status: 'PAID' },
+        }).catch(() => {});
+      }
+      await prisma.cartItem.deleteMany({
+        where: { userId, premiumItemId: resolvedItemId },
+      }).catch(() => {});
+
       return NextResponse.json({
         success: true,
         alreadyUnlocked: true,
         message: `You already have access to "${premiumItem.title}"!`,
         purchase: existingPurchase,
+        items: [{ id: premiumItem.id, title: premiumItem.title, type: premiumItem.type }],
       });
     }
 
     // 4. Handle Simulated Confirmation Mode (strictly restricted to local dev)
     if (simulatedConfirm) {
       if (!isSimulationAllowed()) {
-        logger.error(`Blocked unauthorized single-item simulated verification attempt for item ${premiumItemId} in production`);
+        logger.error(`Blocked unauthorized single-item simulated verification attempt for item ${resolvedItemId} in production`);
         return NextResponse.json(
           { error: 'Simulated purchases are strictly disabled in production environment.' },
           { status: 403 }
         );
       }
 
-      const purchase = await prisma.purchase.upsert({
-        where: {
-          userId_premiumItemId: {
+      const purchase = await prisma.$transaction(async (tx) => {
+        if (dbOrder) {
+          await tx.order.update({
+            where: { id: dbOrder.id },
+            data: { status: 'PAID' },
+          });
+        }
+
+        await tx.cartItem.deleteMany({
+          where: { userId, premiumItemId: resolvedItemId },
+        });
+
+        return tx.purchase.upsert({
+          where: {
+            userId_premiumItemId: {
+              userId,
+              premiumItemId: resolvedItemId
+            }
+          },
+          create: {
             userId,
-            premiumItemId
-          }
-        },
-        create: {
-          userId,
-          premiumItemId
-        },
-        update: {}
+            premiumItemId: resolvedItemId
+          },
+          update: {}
+        });
       });
 
       return NextResponse.json({
         success: true,
         message: `Successfully unlocked "${premiumItem.title}"!`,
-        purchase
+        purchase,
+        items: [{ id: premiumItem.id, title: premiumItem.title, type: premiumItem.type }],
       });
     }
 
     // 5. Authoritative Cashfree Verification — fetch order status from Cashfree API
-    const targetOrderId = sanitizeOrderId(cashfreeOrderId);
     if (!targetOrderId) {
       return NextResponse.json({ error: 'Valid Cashfree order ID is required for verification.' }, { status: 400 });
     }
 
-    if (!isCashfreeConfigured()) {
-      return NextResponse.json({ error: 'Payment gateway is not configured on the server.' }, { status: 500 });
-    }
-
-    const cashfreeBaseUrl = getCashfreeBaseUrl();
-    const appId = process.env.CASHFREE_APP_ID!.trim();
-    const secretKey = process.env.CASHFREE_SECRET_KEY!.trim();
-
-    // Fetch order status directly from Cashfree
-    const cfResponse = await fetch(`${cashfreeBaseUrl}/orders/${targetOrderId}`, {
-      method: 'GET',
-      headers: {
-        'x-client-id': appId,
-        'x-client-secret': secretKey,
-        'x-api-version': '2023-08-01'
-      }
+    const expectedAmount = dbOrder?.totalAmount ?? premiumItem.price;
+    const cfVerify = await verifyCashfreeGatewayOrder({
+      orderId: dbOrder?.gatewayOrderId || targetOrderId,
+      expectedAmount,
+      expectedUserId: userId,
+      expectedPremiumItemId: resolvedItemId,
     });
 
-    if (!cfResponse.ok) {
-      const cfError = await cfResponse.json();
-      logger.error('Cashfree order fetch failed:', cfError);
-      return NextResponse.json({ error: 'Failed to verify payment with payment gateway.' }, { status: 400 });
-    }
-
-    const cfOrder = await cfResponse.json();
-
-    // Verification Check A: Order status
-    if (cfOrder.order_status !== 'PAID') {
-      logger.warn('Cashfree order not PAID:', cfOrder.order_status);
+    if (!cfVerify.ok) {
+      logger.warn('Single-item Cashfree verification incomplete/rejected:', cfVerify.gatewayError || cfVerify.error);
       return NextResponse.json(
-        { error: `Payment not completed. Status: ${cfOrder.order_status}` },
-        { status: 400 }
+        {
+          error: cfVerify.error,
+          pending: Boolean(cfVerify.pending),
+          terminalFailure: Boolean(cfVerify.terminalFailure),
+        },
+        { status: cfVerify.status }
       );
     }
 
-    // Verification Check B: Currency
-    if (cfOrder.order_currency !== 'INR') {
-      return NextResponse.json({ error: 'Invalid transaction currency' }, { status: 400 });
-    }
+    // Write verified unlock, mark Order PAID, and remove from cart atomically
+    const purchase = await prisma.$transaction(async (tx) => {
+      if (dbOrder) {
+        await tx.order.update({
+          where: { id: dbOrder.id },
+          data: { status: 'PAID' },
+        });
+      }
 
-    // Verification Check C: Amount matching item price
-    const cfAmount = Number(cfOrder.order_amount);
-    if (!verifyOrderAmountMatch(premiumItem.price, cfAmount)) {
-      logger.error(`Amount mismatch: Item ${premiumItem.id} price is ${premiumItem.price}, gateway order amount was ${cfAmount}`);
-      return NextResponse.json({ error: 'Paid amount does not match course price' }, { status: 400 });
-    }
+      await tx.cartItem.deleteMany({
+        where: { userId, premiumItemId: resolvedItemId },
+      });
 
-    // Verification Check D: Customer ID matching authenticated user
-    const cfCustomerId = cfOrder.customer_details?.customer_id;
-    if (cfCustomerId && cfCustomerId !== userId) {
-      logger.error(`Customer mismatch: Gateway customer ${cfCustomerId} !== user ${userId}`);
-      return NextResponse.json({ error: 'Customer identifier mismatch' }, { status: 403 });
-    }
-
-    // Verification Check E: Cross-item reuse prevention via order_tags
-    const taggedItemId = cfOrder.order_tags?.premiumItemId;
-    if (taggedItemId && taggedItemId !== premiumItemId) {
-      logger.error(`Order tag mismatch: Order ${targetOrderId} was generated for item ${taggedItemId}, but verification attempted for ${premiumItemId}`);
-      return NextResponse.json({ error: 'Transaction was authorized for a different item' }, { status: 403 });
-    }
-
-    // Write verified unlock to DB
-    const purchase = await prisma.purchase.upsert({
-      where: {
-        userId_premiumItemId: {
+      return tx.purchase.upsert({
+        where: {
+          userId_premiumItemId: {
+            userId,
+            premiumItemId: resolvedItemId
+          }
+        },
+        create: {
           userId,
-          premiumItemId
-        }
-      },
-      create: {
-        userId,
-        premiumItemId
-      },
-      update: {}
+          premiumItemId: resolvedItemId
+        },
+        update: {}
+      });
     });
 
     logger.info(`Successfully verified and unlocked course ${premiumItem.id} for user ${userId}`);
@@ -197,7 +213,8 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       message: `Successfully unlocked "${premiumItem.title}"!`,
-      purchase
+      purchase,
+      items: [{ id: premiumItem.id, title: premiumItem.title, type: premiumItem.type }],
     });
   } catch (error) {
     logger.error('Purchase verification error:', error);

@@ -7,6 +7,7 @@ import { GoogleOAuthProvider } from '@react-oauth/google';
 import { AlertCircle, ArrowRight, Check, Eye, EyeOff, GraduationCap, Lock, Mail, Phone, User } from 'lucide-react';
 import AuthLayout from '@/components/auth/AuthLayout';
 import GoogleAuthButton from '@/components/auth/GoogleAuthButton';
+import { invalidateStudentCache } from '@/lib/clientCache';
 import styles from '@/components/auth/Auth.module.css';
 import { logger } from '@/lib/logger';
 
@@ -82,6 +83,8 @@ export default function RegisterPage() {
       if (!res.ok) {
         setError(data.error || 'Google Sign Up failed');
       } else {
+        invalidateStudentCache();
+        window.dispatchEvent(new Event('profileUpdated'));
         if (data.needsProfile) {
           router.push('/profile?complete=true');
         } else {

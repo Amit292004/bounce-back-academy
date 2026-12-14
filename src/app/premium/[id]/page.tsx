@@ -28,11 +28,15 @@ import {
   CheckCheck,
   Clock,
   GraduationCap,
+  AlertCircle,
+  MessageSquare,
 } from "lucide-react";
 import { FaArrowLeft, FaShieldAlt, FaCreditCard, FaMobileAlt, FaTimes } from "react-icons/fa";
 import { getDriveImageUrl } from "@/lib/driveImage";
 import { getDownloadLink, handleDownload, getWatchLink, getViewLink, calculateDiscountPercent } from "@/lib/utils";
 import AddToCartButton from "@/components/cart/AddToCartButton";
+import { useCart } from "@/context/CartContext";
+import { launchCashfreeCheckout } from "@/lib/cashfreeClient";
 import { SubjectCard, SafeImage } from "@/components/shared";
 import { EmptyState, Button } from "@/components/ui";
 import { logger } from "@/lib/logger";
@@ -154,11 +158,6 @@ interface RecentCourseActivity {
 type SubTabKey = "lectures" | "notes" | "dpps" | "quizzes";
 type WorkspaceTabKey = "classroom" | "description" | "notices";
 
-interface CashfreeInstance {
-  checkout: (options: { paymentSessionId: string; redirectTarget: string }) => void;
-}
-type CashfreeConstructor = (options: { mode: string }) => CashfreeInstance;
-
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function formatCourseType(type?: string | null): string {
@@ -262,6 +261,7 @@ export default function PremiumCourseHubPage() {
   const params = useParams();
   const router = useRouter();
   const itemId = params.id as string;
+  const { clearPurchasedItems } = useCart();
 
   const [item, setItem] = useState<PremiumApiItem | null>(null);
   const [loading, setLoading] = useState(true);
@@ -296,6 +296,9 @@ export default function PremiumCourseHubPage() {
   const [cardCvv, setCardCvv] = useState("");
   const [upiId, setUpiId] = useState("");
   const [isPurchasing, setIsPurchasing] = useState(false);
+  const [simulatedOrderId, setSimulatedOrderId] = useState<string | null>(null);
+  const [purchaseError, setPurchaseError] = useState<string | null>(null);
+  const [purchaseMaintenance, setPurchaseMaintenance] = useState(false);
 
   const fetchItemDetail = useCallback(async () => {
     try {
@@ -795,60 +798,51 @@ export default function PremiumCourseHubPage() {
     }
   };
 
-  const loadCashfreeScript = (): Promise<boolean> => {
-    return new Promise((resolve) => {
-      const w = window as unknown as { Cashfree?: CashfreeConstructor };
-      if (w.Cashfree) {
-        resolve(true);
-        return;
-      }
-      const s = document.createElement("script");
-      s.src = "https://sdk.cashfree.com/js/v3/cashfree.js";
-      s.onload = () => resolve(true);
-      s.onerror = () => resolve(false);
-      document.body.appendChild(s);
-    });
-  };
-
   const handleUnlockClick = async () => {
     setIsPurchasing(true);
+    setPurchaseError(null);
+    setPurchaseMaintenance(false);
+
     try {
       const res = await fetch("/api/premium/purchase", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ premiumItemId: itemId }),
       });
+
+      const orderData = await res.json().catch(() => ({}));
+
       if (!res.ok) {
-        const data = await res.json();
         if (res.status === 401) {
-          router.push(`/login?redirect=/premium/${itemId}`);
+          router.push(`/login?redirect=${encodeURIComponent(`/premium/${itemId}`)}`);
           return;
         }
-        alert(data.error || "Failed to initiate purchase.");
+        if (res.status === 503 && orderData.maintenance) {
+          setPurchaseMaintenance(true);
+        }
+        setPurchaseError(orderData.error || "Failed to initiate purchase.");
         return;
       }
-      const orderData = await res.json();
+
       if (orderData.alreadyUnlocked) {
-        fetchItemDetail();
+        clearPurchasedItems([itemId]);
+        await fetchItemDetail();
         return;
       }
+
       if (orderData.mode === "cashfree") {
-        const loaded = await loadCashfreeScript();
-        if (!loaded) {
-          alert("Failed to load Cashfree SDK.");
-          return;
+        const cfLaunch = await launchCashfreeCheckout({
+          paymentSessionId: orderData.paymentSessionId,
+          environment: orderData.environment === "sandbox" ? "sandbox" : "production",
+        });
+        if (!cfLaunch.ok) {
+          setPurchaseError(cfLaunch.error);
         }
-        const w = window as unknown as { Cashfree?: CashfreeConstructor };
-        if (!w.Cashfree) {
-          alert("Cashfree SDK failed to initialize.");
-          return;
-        }
-        const cashfree = w.Cashfree({ mode: orderData.environment || "production" });
-        cashfree.checkout({ paymentSessionId: orderData.paymentSessionId, redirectTarget: "_self" });
       } else if (orderData.mode === "free") {
-        alert(orderData.message || "Course access unlocked!");
-        fetchItemDetail();
+        clearPurchasedItems([itemId]);
+        await fetchItemDetail();
       } else if (orderData.mode === "simulated") {
+        setSimulatedOrderId(orderData.orderId || null);
         setShowCheckout(true);
         setCheckoutStep("details");
         setCardNumber("");
@@ -856,8 +850,11 @@ export default function PremiumCourseHubPage() {
         setCardCvv("");
         setUpiId("");
       } else {
-        alert(orderData.error || "Payment gateway is currently unavailable.");
+        setPurchaseError(orderData.error || "Payment gateway is currently unavailable.");
       }
+    } catch (err) {
+      logger.error("Single-item purchase initiation failed:", err);
+      setPurchaseError("A network error occurred while connecting to the payment service. Please try again.");
     } finally {
       setIsPurchasing(false);
     }
@@ -865,6 +862,7 @@ export default function PremiumCourseHubPage() {
 
   const handleAuthorizePayment = async (e: React.FormEvent) => {
     e.preventDefault();
+    setPurchaseError(null);
     setCheckoutStep("processing");
     setLoaderMessage("Connecting to Payment Gateway...");
     setTimeout(() => {
@@ -874,17 +872,29 @@ export default function PremiumCourseHubPage() {
       setLoaderMessage("Unlocking lifetime course access...");
     }, 2400);
     setTimeout(async () => {
-      const res = await fetch("/api/premium/purchase/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ premiumItemId: itemId, simulatedConfirm: true }),
-      });
-      if (res.ok) {
-        setCheckoutStep("success");
-        fetchItemDetail();
-      } else {
-        const data = await res.json();
-        alert(data.error || "Failed to complete payment.");
+      try {
+        const res = await fetch("/api/premium/purchase/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            premiumItemId: itemId,
+            orderId: simulatedOrderId,
+            cashfreeOrderId: simulatedOrderId,
+            simulatedConfirm: true,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+          clearPurchasedItems([itemId]);
+          setCheckoutStep("success");
+          void fetchItemDetail();
+        } else {
+          setPurchaseError(data.error || "Failed to complete payment.");
+          setCheckoutStep("details");
+        }
+      } catch (err) {
+        logger.error("Simulated payment verification failed:", err);
+        setPurchaseError("Network error while verifying payment. Please try again.");
         setCheckoutStep("details");
       }
     }, 3600);
@@ -2562,31 +2572,77 @@ export default function PremiumCourseHubPage() {
               )}
             </div>
 
-            <div className={premiumStyles.purchaseStack}>
-              <AddToCartButton
-                course={{
-                  id: item.id,
-                  title: item.title,
-                  description: item.description,
-                  price: item.price,
-                  originalPrice: item.originalPrice,
-                  type: item.type,
-                  imageUrl: item.imageUrl,
-                  className: item.className,
-                  features: item.features,
-                  alreadyEnrolled: item.isUnlocked,
+            {purchaseError && (
+              <div
+                role="alert"
+                style={{
+                  background: "rgba(239, 68, 68, 0.1)",
+                  border: "1px solid rgba(239, 68, 68, 0.3)",
+                  borderRadius: "10px",
+                  padding: "0.75rem 0.9rem",
+                  color: "#ef4444",
+                  fontSize: "0.82rem",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "0.4rem",
                 }}
-                variant="large"
-              />
+              >
+                <div style={{ display: "flex", alignItems: "flex-start", gap: "0.45rem", fontWeight: 600 }}>
+                  <AlertCircle size={15} style={{ flexShrink: 0, marginTop: "2px" }} aria-hidden="true" />
+                  <span>{purchaseError}</span>
+                </div>
+                {purchaseMaintenance && (
+                  <a
+                    href={`https://wa.me/917628024274?text=${encodeURIComponent(`Hello Bounce Back Academy, I would like to enroll in ${item.title}`)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "0.35rem",
+                      color: "#10b981",
+                      fontWeight: 700,
+                      textDecoration: "none",
+                      fontSize: "0.8rem",
+                    }}
+                  >
+                    <MessageSquare size={13} aria-hidden="true" /> Enroll via WhatsApp Support →
+                  </a>
+                )}
+              </div>
+            )}
+
+            <div className={premiumStyles.purchaseStack}>
+              {item.price > 0 && (
+                <AddToCartButton
+                  course={{
+                    id: item.id,
+                    title: item.title,
+                    description: item.description,
+                    price: item.price,
+                    originalPrice: item.originalPrice,
+                    type: item.type,
+                    imageUrl: item.imageUrl,
+                    className: item.className,
+                    features: item.features,
+                    alreadyEnrolled: item.isUnlocked,
+                  }}
+                  variant="large"
+                />
+              )}
 
               <Button
-                variant="secondary"
+                variant={item.price === 0 ? "primary" : "secondary"}
                 size="md"
                 onClick={handleUnlockClick}
                 isLoading={isPurchasing}
                 disabled={isPurchasing}
               >
-                {isPurchasing ? "Connecting Gateway..." : "Instant Checkout (Buy Now)"}
+                {isPurchasing
+                  ? "Connecting Gateway..."
+                  : item.price === 0
+                  ? "Enroll Free Now"
+                  : "Instant Checkout (Buy Now)"}
               </Button>
             </div>
 
@@ -2626,6 +2682,22 @@ export default function PremiumCourseHubPage() {
 
             {checkoutStep === "details" && (
               <form onSubmit={handleAuthorizePayment} className={premiumStyles.checkoutForm}>
+                {purchaseError && (
+                  <div
+                    role="alert"
+                    style={{
+                      background: "rgba(239, 68, 68, 0.1)",
+                      border: "1px solid rgba(239, 68, 68, 0.3)",
+                      borderRadius: "8px",
+                      padding: "0.65rem 0.85rem",
+                      color: "#ef4444",
+                      fontSize: "0.82rem",
+                      fontWeight: 600,
+                    }}
+                  >
+                    {purchaseError}
+                  </div>
+                )}
                 <div className={premiumStyles.invoiceBox}>
                   <div className={premiumStyles.invoiceRow}>
                     <span>Plan Access</span>

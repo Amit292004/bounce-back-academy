@@ -70,46 +70,84 @@ export async function POST(request: Request) {
 
     const order = data.order;
     const orderStatus = order.order_status;
+    const paymentStatus = data.payment?.payment_status;
     const rawOrderId = order.order_id;
     const orderId = sanitizeOrderId(rawOrderId);
-    const userId = order.customer_details?.customer_id;
     const orderAmount = Number(order.order_amount);
-
-    const premiumItemId =
-      order.order_tags?.premiumItemId ||
-      data.order_tags?.premiumItemId ||
-      body.premiumItemId;
 
     if (!orderId) {
       return NextResponse.json({ error: 'Invalid order ID in webhook' }, { status: 400 });
     }
 
-    logger.info(`Authenticated Cashfree Webhook received for order ${orderId}, status: ${orderStatus}, premiumItemId: ${premiumItemId}`);
+    const dbOrder = await prisma.order.findFirst({
+      where: { OR: [{ id: orderId }, { gatewayOrderId: orderId }] },
+      include: { items: true },
+    });
 
-    if (orderStatus === 'PAID' && userId && premiumItemId) {
+    const userId =
+      data.customer_details?.customer_id ||
+      order.customer_details?.customer_id ||
+      dbOrder?.userId;
+
+    const premiumItemId =
+      order.order_tags?.premiumItemId ||
+      data.order_tags?.premiumItemId ||
+      body.premiumItemId ||
+      dbOrder?.items?.[0]?.premiumItemId;
+
+    const isPaid =
+      orderStatus === 'PAID' ||
+      (body.type === 'PAYMENT_SUCCESS_WEBHOOK' && paymentStatus === 'SUCCESS');
+
+    logger.info(`Authenticated Cashfree Webhook received for order ${orderId}, status: ${orderStatus || paymentStatus}, premiumItemId: ${premiumItemId}`);
+
+    if (isPaid && userId && premiumItemId) {
+      if (dbOrder && dbOrder.userId !== userId) {
+        logger.error(`CRITICAL: Single purchase webhook customer mismatch for order ${orderId}: DB user ${dbOrder.userId}, webhook ${userId}`);
+        return NextResponse.json({ error: 'Customer identifier mismatch' }, { status: 403 });
+      }
+
+      if (order.order_currency && order.order_currency !== 'INR') {
+        return NextResponse.json({ error: 'Invalid order currency' }, { status: 400 });
+      }
+
       // Re-verify that premium item exists and price matches
       const premiumItem = await prisma.premiumItem.findUnique({
         where: { id: premiumItemId },
       });
 
       if (premiumItem) {
-        if (!isNaN(orderAmount) && !verifyOrderAmountMatch(premiumItem.price, orderAmount)) {
-          logger.error(`Amount mismatch in single item webhook for item ${premiumItemId}: item price ${premiumItem.price}, gateway sent ${orderAmount}`);
+        const expectedAmount = dbOrder?.totalAmount ?? premiumItem.price;
+        if (!isNaN(orderAmount) && !verifyOrderAmountMatch(expectedAmount, orderAmount)) {
+          logger.error(`Amount mismatch in single item webhook for item ${premiumItemId}: expected ${expectedAmount}, gateway sent ${orderAmount}`);
           return NextResponse.json({ error: 'Order amount mismatch' }, { status: 400 });
         }
 
-        await prisma.purchase.upsert({
-          where: {
-            userId_premiumItemId: {
+        await prisma.$transaction(async (tx) => {
+          if (dbOrder && dbOrder.status !== 'PAID' && dbOrder.status !== 'FREE') {
+            await tx.order.update({
+              where: { id: dbOrder.id },
+              data: { status: 'PAID' },
+            });
+          }
+
+          await tx.purchase.upsert({
+            where: {
+              userId_premiumItemId: {
+                userId,
+                premiumItemId,
+              },
+            },
+            create: {
               userId,
               premiumItemId,
             },
-          },
-          create: {
-            userId,
-            premiumItemId,
-          },
-          update: {},
+            update: {},
+          });
+
+          await tx.cartItem.deleteMany({
+            where: { userId, premiumItemId },
+          });
         });
 
         logger.info(`Successfully fulfilled single course purchase via webhook for user ${userId}, item ${premiumItemId}`);

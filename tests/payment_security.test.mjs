@@ -8,6 +8,13 @@ import {
   generateSecureOrderId,
   sanitizeOrderId,
   validateCustomerDetails,
+  isCashfreeConfigured,
+  getCashfreeEnvironment,
+  getCashfreeBaseUrl,
+  normalizeCustomerPhone,
+  resolveAppUrl,
+  buildCashfreeOrderMeta,
+  summarizeCashfreePaymentAttempt,
 } from '../src/lib/paymentSecurity.ts';
 
 describe('Payment Section Security & Anti-Hacking Test Suite', () => {
@@ -220,5 +227,129 @@ describe('Payment Section Security & Anti-Hacking Test Suite', () => {
       mobile: '1234', // too short
     });
     assert.equal(invalidMobile.valid, false);
+  });
+
+  // ─── 6. Cashfree Environment, URL Resolution, Phone & Attempt Summaries ────
+
+  test('rejects template placeholders in isCashfreeConfigured', () => {
+    const prevAppId = process.env.CASHFREE_APP_ID;
+    const prevSecret = process.env.CASHFREE_SECRET_KEY;
+    try {
+      process.env.CASHFREE_APP_ID = 'your_cashfree_app_id_here';
+      process.env.CASHFREE_SECRET_KEY = 'your_cashfree_secret_key_here';
+      assert.equal(isCashfreeConfigured(), false);
+
+      process.env.CASHFREE_APP_ID = 'TEST1029384756';
+      process.env.CASHFREE_SECRET_KEY = 'cfsk_ma_test_1234567890abcdef';
+      assert.equal(isCashfreeConfigured(), true);
+    } finally {
+      if (prevAppId === undefined) delete process.env.CASHFREE_APP_ID;
+      else process.env.CASHFREE_APP_ID = prevAppId;
+      if (prevSecret === undefined) delete process.env.CASHFREE_SECRET_KEY;
+      else process.env.CASHFREE_SECRET_KEY = prevSecret;
+    }
+  });
+
+  test('detects sandbox vs production environment accurately', () => {
+    const prevEnv = process.env.CASHFREE_ENV;
+    const prevAppId = process.env.CASHFREE_APP_ID;
+    const prevSecret = process.env.CASHFREE_SECRET_KEY;
+    try {
+      delete process.env.CASHFREE_ENV;
+      process.env.CASHFREE_APP_ID = 'TEST1029384756';
+      process.env.CASHFREE_SECRET_KEY = 'cfsk_ma_test_1234567890';
+      assert.equal(getCashfreeEnvironment(), 'sandbox');
+      assert.equal(getCashfreeBaseUrl(), 'https://sandbox.cashfree.com/pg');
+
+      process.env.CASHFREE_APP_ID = '1029384756';
+      process.env.CASHFREE_SECRET_KEY = 'cfsk_ma_prod_1234567890';
+      assert.equal(getCashfreeEnvironment(), 'production');
+      assert.equal(getCashfreeBaseUrl(), 'https://api.cashfree.com/pg');
+
+      process.env.CASHFREE_ENV = 'sandbox';
+      assert.equal(getCashfreeEnvironment(), 'sandbox');
+    } finally {
+      if (prevEnv === undefined) delete process.env.CASHFREE_ENV;
+      else process.env.CASHFREE_ENV = prevEnv;
+      if (prevAppId === undefined) delete process.env.CASHFREE_APP_ID;
+      else process.env.CASHFREE_APP_ID = prevAppId;
+      if (prevSecret === undefined) delete process.env.CASHFREE_SECRET_KEY;
+      else process.env.CASHFREE_SECRET_KEY = prevSecret;
+    }
+  });
+
+  test('normalizes customer phone numbers to valid 10-digit Indian numbers', () => {
+    assert.equal(normalizeCustomerPhone('+91 98765-43210'), '9876543210');
+    assert.equal(normalizeCustomerPhone('09876543210'), '9876543210');
+    assert.equal(normalizeCustomerPhone('12345'), '9999999999');
+    assert.equal(normalizeCustomerPhone('0000000000'), '9999999999');
+    assert.equal(normalizeCustomerPhone(null), '9999999999');
+  });
+
+  test('resolves appUrl from request origin and avoids http notify_url locally', () => {
+    const localReq = new Request('http://localhost:3000/api/checkout', {
+      headers: { host: 'localhost:3000' },
+    });
+    const localAppUrl = resolveAppUrl(localReq);
+    assert.equal(localAppUrl, 'http://localhost:3000');
+
+    const prevAppUrl = process.env.NEXT_PUBLIC_APP_URL;
+    const prevBaseUrl = process.env.NEXT_PUBLIC_BASE_URL;
+    try {
+      delete process.env.NEXT_PUBLIC_APP_URL;
+      process.env.NEXT_PUBLIC_BASE_URL = 'http://localhost:3000';
+      const localMeta = buildCashfreeOrderMeta({
+        appUrl: localAppUrl,
+        returnPath: '/payment/return?order_id={order_id}&mode=cart',
+        webhookPath: '/api/checkout/webhook',
+      });
+      assert.equal(localMeta.return_url, 'http://localhost:3000/payment/return?order_id={order_id}&mode=cart');
+      assert.equal(localMeta.notify_url, undefined);
+
+      const prodReq = new Request('https://bouncebackacademy.vercel.app/api/checkout', {
+        headers: {
+          'x-forwarded-host': 'bouncebackacademy.vercel.app',
+          'x-forwarded-proto': 'https',
+        },
+      });
+      const prodAppUrl = resolveAppUrl(prodReq);
+      assert.equal(prodAppUrl, 'https://bouncebackacademy.vercel.app');
+      const prodMeta = buildCashfreeOrderMeta({
+        appUrl: prodAppUrl,
+        returnPath: '/payment/return?order_id={order_id}&mode=cart',
+        webhookPath: '/api/checkout/webhook',
+      });
+      assert.equal(prodMeta.return_url, 'https://bouncebackacademy.vercel.app/payment/return?order_id={order_id}&mode=cart');
+      assert.equal(prodMeta.notify_url, 'https://bouncebackacademy.vercel.app/api/checkout/webhook');
+    } finally {
+      if (prevAppUrl === undefined) delete process.env.NEXT_PUBLIC_APP_URL;
+      else process.env.NEXT_PUBLIC_APP_URL = prevAppUrl;
+      if (prevBaseUrl === undefined) delete process.env.NEXT_PUBLIC_BASE_URL;
+      else process.env.NEXT_PUBLIC_BASE_URL = prevBaseUrl;
+    }
+  });
+
+  test('summarizes Cashfree payment attempts accurately for failed/dropped/success states', () => {
+    assert.deepEqual(
+      summarizeCashfreePaymentAttempt([
+        { payment_status: 'USER_DROPPED', payment_time: '2026-12-14T10:00:00Z' },
+      ]),
+      { status: 'USER_DROPPED', errorMessage: undefined }
+    );
+
+    assert.deepEqual(
+      summarizeCashfreePaymentAttempt([
+        {
+          payment_status: 'FAILED',
+          payment_time: '2026-12-14T10:00:00Z',
+          error_details: { error_description: 'Insufficient balance' },
+        },
+        {
+          payment_status: 'SUCCESS',
+          payment_time: '2026-12-14T10:01:00Z',
+        },
+      ]),
+      { status: 'SUCCESS', errorMessage: undefined }
+    );
   });
 });

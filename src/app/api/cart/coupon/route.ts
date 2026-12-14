@@ -76,6 +76,8 @@ export async function POST(request: Request) {
         code: coupon.code,
         discountType: coupon.discountType,
         value: coupon.value,
+        minSubtotal: coupon.minSubtotal,
+        maxDiscount: coupon.maxDiscount,
         discountAmount,
         finalAmount,
         message:

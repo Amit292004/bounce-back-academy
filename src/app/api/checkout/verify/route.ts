@@ -5,11 +5,9 @@ import { verifyToken } from '@/lib/auth';
 import { logger } from '@/lib/logger';
 import { checkRateLimit } from '@/lib/rateLimit';
 import {
-  isCashfreeConfigured,
-  getCashfreeBaseUrl,
   isSimulationAllowed,
-  verifyOrderAmountMatch,
   sanitizeOrderId,
+  verifyCashfreeGatewayOrder,
 } from '@/lib/paymentSecurity';
 
 export const dynamic = 'force-dynamic';
@@ -54,8 +52,10 @@ export async function POST(request: Request) {
     }
 
     // 4. Find order in DB
-    const order = await prisma.order.findUnique({
-      where: { id: targetOrderId },
+    const order = await prisma.order.findFirst({
+      where: {
+        OR: [{ id: targetOrderId }, { gatewayOrderId: targetOrderId }],
+      },
       include: {
         items: {
           include: {
@@ -104,61 +104,22 @@ export async function POST(request: Request) {
       // Allowed simulated confirmation proceeds to fulfillment (local dev only)
     } else {
       // 8. Authoritative Cashfree Gateway Verification
-      if (!isCashfreeConfigured()) {
-        return NextResponse.json(
-          { error: 'Payment gateway configuration is missing on server.' },
-          { status: 500 }
-        );
-      }
-
-      const cashfreeBaseUrl = getCashfreeBaseUrl();
-      const appId = process.env.CASHFREE_APP_ID!.trim();
-      const secretKey = process.env.CASHFREE_SECRET_KEY!.trim();
-
-      const cfResponse = await fetch(`${cashfreeBaseUrl}/orders/${targetOrderId}`, {
-        method: 'GET',
-        headers: {
-          'x-client-id': appId,
-          'x-client-secret': secretKey,
-          'x-api-version': '2023-08-01',
-        },
+      const cfVerify = await verifyCashfreeGatewayOrder({
+        orderId: order.gatewayOrderId || order.id,
+        expectedAmount: order.totalAmount,
+        expectedUserId: userId,
       });
 
-      if (!cfResponse.ok) {
-        const cfError = await cfResponse.json();
-        logger.error('Cashfree order fetch failed:', cfError);
-        return NextResponse.json({ error: 'Failed to verify transaction with payment gateway.' }, { status: 400 });
-      }
-
-      const cfOrder = await cfResponse.json();
-
-      // Check A: Order status must be PAID
-      if (cfOrder.order_status !== 'PAID') {
-        logger.warn('Order is not in PAID status:', cfOrder.order_status);
+      if (!cfVerify.ok) {
+        logger.warn('Checkout gateway verification incomplete/rejected:', cfVerify.gatewayError || cfVerify.error);
         return NextResponse.json(
-          { error: `Payment not completed. Status: ${cfOrder.order_status}` },
-          { status: 400 }
+          {
+            error: cfVerify.error,
+            pending: Boolean(cfVerify.pending),
+            terminalFailure: Boolean(cfVerify.terminalFailure),
+          },
+          { status: cfVerify.status }
         );
-      }
-
-      // Check B: Currency must be INR
-      if (cfOrder.order_currency !== 'INR') {
-        logger.error('Order currency mismatch:', cfOrder.order_currency);
-        return NextResponse.json({ error: 'Invalid order currency' }, { status: 400 });
-      }
-
-      // Check C: Paid amount must strictly match order totalAmount (Cent-level check)
-      const cfAmount = Number(cfOrder.order_amount);
-      if (!verifyOrderAmountMatch(order.totalAmount, cfAmount)) {
-        logger.error(`Amount mismatch for order ${order.id}. Expected ${order.totalAmount}, got ${cfAmount}`);
-        return NextResponse.json({ error: 'Paid amount does not match order amount' }, { status: 400 });
-      }
-
-      // Check D: Customer ID on gateway order must match the student user ID
-      const cfCustomerId = cfOrder.customer_details?.customer_id;
-      if (cfCustomerId && cfCustomerId !== userId) {
-        logger.error(`Customer mismatch: Gateway customer ${cfCustomerId} !== user ${userId}`);
-        return NextResponse.json({ error: 'Customer identifier mismatch' }, { status: 403 });
       }
     }
 

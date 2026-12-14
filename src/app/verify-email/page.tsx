@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { AlertCircle, ArrowRight, CheckCircle2 } from 'lucide-react';
 import AuthLayout from '@/components/auth/AuthLayout';
+import { invalidateStudentCache } from '@/lib/clientCache';
 import styles from '@/components/auth/Auth.module.css';
 
 function VerifyEmailForm() {
@@ -56,6 +57,7 @@ function VerifyEmailForm() {
       const data = await res.json();
 
       if (res.ok) {
+        invalidateStudentCache();
         setSuccess(true);
         window.dispatchEvent(new Event('profileUpdated'));
         setTimeout(() => router.push('/profile'), 1800);

@@ -21,6 +21,7 @@ import {
   MessageSquare,
 } from 'lucide-react';
 import { fetchStudentMe } from '@/lib/clientCache';
+import { launchCashfreeCheckout } from '@/lib/cashfreeClient';
 import { logger } from '@/lib/logger';
 
 export default function CheckoutPage() {
@@ -33,6 +34,7 @@ export default function CheckoutPage() {
     coupon,
     isLoading,
     clearPurchasedItems,
+    refreshCart,
   } = useCart();
 
   // User details state
@@ -44,6 +46,7 @@ export default function CheckoutPage() {
   // Checkout process state
   const [paymentMethod, setPaymentMethod] = useState<'cashfree' | 'free'>('cashfree');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isRedirectingSuccess, setIsRedirectingSuccess] = useState(false);
   const [submitStatusText, setSubmitStatusText] = useState('Initiating Secure Checkout...');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [maintenanceMode, setMaintenanceMode] = useState(false);
@@ -53,11 +56,13 @@ export default function CheckoutPage() {
   const [simProcessing, setSimProcessing] = useState(false);
   const [simMessage, setSimMessage] = useState('Connecting to gateway...');
 
-  // Fetch logged in student info
+  // Fetch logged in student info (always fresh so post-login/verification state is accurate)
   useEffect(() => {
+    let active = true;
     async function checkAuth() {
       try {
-        const data = await fetchStudentMe();
+        const data = await fetchStudentMe(true);
+        if (!active) return;
         if (data?.authenticated) {
           setIsAuthenticated(true);
           setName(data.name || '');
@@ -67,42 +72,14 @@ export default function CheckoutPage() {
           setIsAuthenticated(false);
         }
       } catch {
-        setIsAuthenticated(false);
+        if (active) setIsAuthenticated(false);
       }
     }
     checkAuth();
+    return () => {
+      active = false;
+    };
   }, []);
-
-  const loadCashfreeScript = (): Promise<boolean> => {
-    return new Promise((resolve) => {
-      if ((window as any).Cashfree) {
-        resolve(true);
-        return;
-      }
-      const existingScript = document.querySelector('script[src*="cashfree.com"]');
-      if (existingScript) {
-        let attempts = 0;
-        const interval = setInterval(() => {
-          attempts++;
-          if ((window as any).Cashfree) {
-            clearInterval(interval);
-            resolve(true);
-          } else if (attempts > 30) {
-            clearInterval(interval);
-            resolve(false);
-          }
-        }, 100);
-        return;
-      }
-
-      const s = document.createElement('script');
-      s.src = 'https://sdk.cashfree.com/js/v3/cashfree.js';
-      s.async = true;
-      s.onload = () => resolve(true);
-      s.onerror = () => resolve(false);
-      document.body.appendChild(s);
-    });
-  };
 
   const handleCheckoutSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -114,7 +91,24 @@ export default function CheckoutPage() {
       return;
     }
 
-    if (!isAuthenticated) {
+    let authed = isAuthenticated;
+    if (authed === null) {
+      try {
+        const fresh = await fetchStudentMe(true);
+        authed = Boolean(fresh?.authenticated);
+        setIsAuthenticated(authed);
+        if (authed) {
+          if (!name && fresh.name) setName(fresh.name);
+          if (!email && fresh.email) setEmail(fresh.email);
+          if (!mobile && fresh.mobile) setMobile(fresh.mobile);
+        }
+      } catch {
+        authed = false;
+        setIsAuthenticated(false);
+      }
+    }
+
+    if (!authed) {
       router.push(`/login?redirect=${encodeURIComponent('/checkout')}`);
       return;
     }
@@ -138,12 +132,15 @@ export default function CheckoutPage() {
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
         if (res.status === 401) {
           router.push(`/login?redirect=${encodeURIComponent('/checkout')}`);
           return;
+        }
+        if (res.status === 400 && data.allEnrolled) {
+          void refreshCart();
         }
         if (res.status === 503 && data.maintenance) {
           setMaintenanceMode(true);
@@ -155,6 +152,7 @@ export default function CheckoutPage() {
 
       // Case A: Free checkout (100% coupon or ₹0 courses)
       if (data.mode === 'free') {
+        setIsRedirectingSuccess(true);
         clearPurchasedItems(items.map((i) => i.id));
         router.push(`/payment/return?order_id=${data.orderId}&mode=cart&free=true`);
         return;
@@ -163,23 +161,14 @@ export default function CheckoutPage() {
       // Case B: Cashfree Official Payment Gateway
       if (data.mode === 'cashfree') {
         setSubmitStatusText('Opening Cashfree Secure Gateway...');
-        const scriptLoaded = await loadCashfreeScript();
-        if (!scriptLoaded) {
-          setErrorMessage(
-            'Unable to load Cashfree Payment SDK. If you are using an ad-blocker or brave shields, please allow payment scripts and try again.'
-          );
-          setIsSubmitting(false);
-          return;
-        }
-
-        const cashfree = (window as any).Cashfree({
-          mode: data.environment || 'production',
-        });
-
-        cashfree.checkout({
+        const cfLaunch = await launchCashfreeCheckout({
           paymentSessionId: data.paymentSessionId,
-          redirectTarget: '_self',
+          environment: data.environment === 'sandbox' ? 'sandbox' : 'production',
         });
+        if (!cfLaunch.ok) {
+          setErrorMessage(cfLaunch.error);
+          setIsSubmitting(false);
+        }
         return;
       }
 
@@ -187,7 +176,11 @@ export default function CheckoutPage() {
       if (data.mode === 'simulated') {
         setSimulatedOrder(data);
         setIsSubmitting(false);
+        return;
       }
+
+      setErrorMessage(data.error || 'Unexpected checkout response from server.');
+      setIsSubmitting(false);
     } catch (err) {
       logger.error('Checkout failed:', err);
       setErrorMessage('A network error occurred while connecting to the checkout service. Please check your connection.');
@@ -213,8 +206,9 @@ export default function CheckoutPage() {
             }),
           });
 
-          const data = await res.json();
+          const data = await res.json().catch(() => ({}));
           if (res.ok && data.success) {
+            setIsRedirectingSuccess(true);
             clearPurchasedItems(items.map((i) => i.id));
             router.push(`/payment/return?order_id=${simulatedOrder.orderId}&mode=cart`);
           } else {
@@ -230,6 +224,51 @@ export default function CheckoutPage() {
       }, 1400);
     }, 1000);
   };
+
+  if (isRedirectingSuccess) {
+    return (
+      <div className={styles.container}>
+        <div style={{ textAlign: 'center', padding: '5rem 1.5rem' }}>
+          <div
+            style={{
+              width: '44px',
+              height: '44px',
+              border: '3px solid var(--surface-border)',
+              borderTopColor: '#10b981',
+              borderRadius: '50%',
+              animation: 'spin 0.8s linear infinite',
+              margin: '0 auto 1rem',
+            }}
+          />
+          <h2>Enrollment Confirmed!</h2>
+          <p style={{ color: 'var(--secondary)', marginTop: '0.4rem' }}>
+            Redirecting to your course activation page...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (isLoading && items.length === 0) {
+    return (
+      <div className={styles.container}>
+        <div style={{ textAlign: 'center', padding: '5rem 1.5rem' }}>
+          <div
+            style={{
+              width: '40px',
+              height: '40px',
+              border: '3px solid var(--surface-border)',
+              borderTopColor: 'var(--foreground)',
+              borderRadius: '50%',
+              animation: 'spin 0.8s linear infinite',
+              margin: '0 auto 1rem',
+            }}
+          />
+          <p style={{ color: 'var(--secondary)' }}>Loading your checkout summary...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!isLoading && items.length === 0) {
     return (

@@ -20,6 +20,8 @@ export interface AppliedCoupon {
   code: string;
   discountType: 'PERCENT' | 'FLAT';
   value: number;
+  minSubtotal?: number | null;
+  maxDiscount?: number | null;
   discountAmount: number;
   finalAmount: number;
   message?: string;
@@ -149,7 +151,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Initial load on mount
+  // Initial load on mount + refresh whenever user logs in/out or profile updates
   useEffect(() => {
     setMounted(true);
     let initialItems: CartCourse[] = [];
@@ -178,6 +180,26 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       }
       setIsLoading(false);
     })();
+
+    const handleProfileUpdated = async () => {
+      let currentItems: CartCourse[] = [];
+      try {
+        const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed)) currentItems = parsed;
+        }
+      } catch {}
+      const { enrolled, authenticated } = await fetchEnrolledCourses();
+      if (authenticated || currentItems.length > 0) {
+        await syncWithServer(currentItems, enrolled);
+      }
+    };
+
+    window.addEventListener('profileUpdated', handleProfileUpdated);
+    return () => {
+      window.removeEventListener('profileUpdated', handleProfileUpdated);
+    };
   }, [fetchEnrolledCourses, syncWithServer]);
 
   // Listen to cross-tab storage changes
@@ -309,26 +331,28 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     });
   }, [saveItems, showToast]);
 
-  // Clear purchased items after successful checkout
-  const clearPurchasedItems = useCallback(
-    (purchasedIds: string[]) => {
-      const set = new Set(purchasedIds);
-      const remaining = items.filter((item) => !set.has(item.id));
-      saveItems(remaining);
-      setCoupon(null);
+  // Clear purchased items after successful checkout (stable callback)
+  const clearPurchasedItems = useCallback((purchasedIds: string[]) => {
+    const set = new Set(purchasedIds);
+    setItems((prev) => {
+      const remaining = prev.filter((item) => !set.has(item.id));
       try {
-        localStorage.removeItem(LOCAL_STORAGE_COUPON_KEY);
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(remaining));
       } catch {}
+      return remaining;
+    });
+    setCoupon(null);
+    try {
+      localStorage.removeItem(LOCAL_STORAGE_COUPON_KEY);
+    } catch {}
 
-      // Update enrolled IDs
-      setEnrolledIds((prev) => {
-        const next = new Set(prev);
-        purchasedIds.forEach((id) => next.add(id));
-        return next;
-      });
-    },
-    [items, saveItems]
-  );
+    // Update enrolled IDs
+    setEnrolledIds((prev) => {
+      const next = new Set(prev);
+      purchasedIds.forEach((id) => next.add(id));
+      return next;
+    });
+  }, []);
 
   // Totals calculations
   const subtotal = useMemo(() => {
@@ -399,11 +423,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   // Payable Total calculation
   const couponDiscountAmount = useMemo(() => {
     if (!coupon) return 0;
+    if (coupon.minSubtotal && subtotal < coupon.minSubtotal) {
+      return 0;
+    }
     if (coupon.discountType === 'PERCENT') {
-      const calc = (subtotal * coupon.value) / 100;
+      let calc = (subtotal * coupon.value) / 100;
+      if (coupon.maxDiscount && calc > coupon.maxDiscount) {
+        calc = coupon.maxDiscount;
+      }
       return Math.round(calc * 100) / 100;
     }
-    return Math.min(coupon.value, subtotal);
+    return Math.round(Math.min(coupon.value, subtotal) * 100) / 100;
   }, [coupon, subtotal]);
 
   const payableTotal = useMemo(() => {

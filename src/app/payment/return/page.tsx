@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, Suspense } from 'react';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { FaCheckCircle, FaTimesCircle } from 'react-icons/fa';
 import Link from 'next/link';
 import { useCart } from '@/context/CartContext';
@@ -17,7 +17,6 @@ interface UnlockedCourse {
 
 function PaymentReturnContent() {
   const searchParams = useSearchParams();
-  const router = useRouter();
   const { clearPurchasedItems } = useCart();
 
   const orderId = searchParams.get('order_id');
@@ -25,94 +24,126 @@ function PaymentReturnContent() {
   const mode = searchParams.get('mode');
   const isFree = searchParams.get('free') === 'true';
 
-  const [status, setStatus] = useState<Status>('verifying');
-  const [message, setMessage] = useState('');
+  const [status, setStatus] = useState<Status>(() => {
+    if (!orderId) return 'failed';
+    if (isFree) return 'success';
+    return 'verifying';
+  });
+  const [message, setMessage] = useState(() => {
+    if (!orderId) return 'Invalid payment return: missing order identifier.';
+    if (isFree) return 'Free enrollment confirmed! Your course access is activated.';
+    return '';
+  });
   const [savedClass, setSavedClass] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
   const [unlockedCourses, setUnlockedCourses] = useState<UnlockedCourse[]>([]);
   const [stepLabel, setStepLabel] = useState('Verifying encrypted gateway response...');
 
   const isCartMode = mode === 'cart' || (orderId && orderId.startsWith('bba_ord_'));
+  const [verifyNonce, setVerifyNonce] = useState(0);
 
   useEffect(() => {
-    try {
-      const cls = localStorage.getItem('selectedClass');
-      if (cls && cls !== 'Not Selected') setSavedClass(cls);
-    } catch {}
+    let cancelled = false;
+    const rafId = requestAnimationFrame(() => {
+      try {
+        const cls = localStorage.getItem('selectedClass');
+        if (cls && cls !== 'Not Selected') setSavedClass(cls);
+      } catch {}
+    });
 
     if (!orderId) {
-      setStatus('failed');
-      setMessage('Invalid payment return: missing order identifier.');
-      return;
+      return () => {
+        cancelled = true;
+        cancelAnimationFrame(rafId);
+      };
     }
 
     if (isFree) {
-      setStatus('success');
-      setMessage('Free enrollment confirmed! Your course access is activated.');
-      return;
+      if (premiumItemId) {
+        clearPurchasedItems([premiumItemId]);
+      }
+      return () => {
+        cancelled = true;
+        cancelAnimationFrame(rafId);
+      };
     }
+
+    const endpoint = isCartMode ? '/api/checkout/verify' : '/api/premium/purchase/verify';
+    const payload: Record<string, string | null> =
+      !isCartMode && premiumItemId
+        ? { orderId, cashfreeOrderId: orderId, premiumItemId }
+        : { orderId, cashfreeOrderId: orderId };
+
+    const runVerification = async () => {
+      for (let attempt = 0; attempt <= 6; attempt++) {
+        if (cancelled) return;
+
+        if (attempt === 1) setStepLabel('Confirming settlement with bank...');
+        else if (attempt === 2) setStepLabel('Waiting for gateway confirmation...');
+        else if (attempt >= 3) setStepLabel('Synchronizing lifetime course access...');
+
+        try {
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+
+          if (cancelled) return;
+          const data = await res.json().catch(() => ({}));
+
+          if (res.ok && data.success) {
+            setStatus('success');
+            setMessage(data.message || 'Payment successfully verified! Your courses have been unlocked.');
+
+            if (Array.isArray(data.items)) {
+              setUnlockedCourses(data.items as UnlockedCourse[]);
+              clearPurchasedItems((data.items as UnlockedCourse[]).map((i) => i.id));
+            } else if (premiumItemId) {
+              clearPurchasedItems([premiumItemId]);
+            }
+            return;
+          }
+
+          const isTerminal =
+            Boolean(data.terminalFailure) || res.status === 401 || res.status === 403 || res.status === 404;
+          const isProcessing =
+            !isTerminal &&
+            (Boolean(data.pending) ||
+              res.status >= 500 ||
+              data.error?.includes('ACTIVE') ||
+              data.error?.includes('PENDING') ||
+              data.error?.includes('not completed'));
+
+          if (!isProcessing || attempt >= 6) {
+            setStatus('failed');
+            setMessage(data.error || 'Payment verification could not be completed at this time.');
+            return;
+          }
+        } catch {
+          if (cancelled) return;
+          if (attempt >= 3) {
+            setStatus('failed');
+            setMessage('A network error occurred while verifying your transaction. Please contact support.');
+            return;
+          }
+        }
+
+        setRetryCount(attempt + 1);
+        await new Promise((resolve) => setTimeout(resolve, 2500));
+      }
+    };
 
     const timer = setTimeout(() => {
-      verifyPayment(0);
+      void runVerification();
     }, 1200);
 
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [orderId, premiumItemId, isFree]);
-
-  const verifyPayment = async (attempt: number) => {
-    try {
-      if (attempt === 1) setStepLabel('Confirming settlement with bank...');
-      if (attempt >= 2) setStepLabel('Synchronizing lifetime course access...');
-
-      let endpoint = '/api/premium/purchase/verify';
-      let payload: any = { cashfreeOrderId: orderId };
-
-      if (isCartMode) {
-        endpoint = '/api/checkout/verify';
-        payload = { orderId, cashfreeOrderId: orderId };
-      } else if (premiumItemId) {
-        payload.premiumItemId = premiumItemId;
-      }
-
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-
-      const data = await res.json();
-
-      if (res.ok && data.success) {
-        setStatus('success');
-        setMessage(data.message || 'Payment successfully verified! Your courses have been unlocked.');
-
-        if (Array.isArray(data.items)) {
-          setUnlockedCourses(data.items);
-          clearPurchasedItems(data.items.map((i: any) => i.id));
-        } else if (premiumItemId) {
-          clearPurchasedItems([premiumItemId]);
-        }
-      } else {
-        // If payment is pending on gateway (ACTIVE or PENDING), retry up to 4 times
-        const isProcessing =
-          data.error?.includes('ACTIVE') ||
-          data.error?.includes('PENDING') ||
-          data.error?.includes('not completed');
-
-        if (isProcessing && attempt < 4) {
-          setRetryCount(attempt + 1);
-          setTimeout(() => verifyPayment(attempt + 1), 2500);
-        } else {
-          setStatus('failed');
-          setMessage(data.error || 'Payment verification could not be completed at this time.');
-        }
-      }
-    } catch {
-      setStatus('failed');
-      setMessage('A network error occurred while verifying your transaction. Please contact support.');
-    }
-  };
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+      clearTimeout(timer);
+    };
+  }, [orderId, premiumItemId, isFree, isCartMode, verifyNonce, clearPurchasedItems]);
 
   const whatsappSupportUrl = `https://wa.me/917628024274?text=${encodeURIComponent(
     `Hello Bounce Back Academy, I need assistance verifying my payment.\nOrder ID: ${orderId || 'N/A'}`
@@ -156,9 +187,14 @@ function PaymentReturnContent() {
             <h2 style={{ fontSize: '1.45rem', fontWeight: 800, marginBottom: '0.5rem' }}>
               Verifying Payment
             </h2>
-            <p style={{ color: 'var(--secondary)', fontSize: '0.92rem', marginBottom: '1.5rem' }}>
+            <p style={{ color: 'var(--secondary)', fontSize: '0.92rem', marginBottom: retryCount > 0 ? '0.45rem' : '1.5rem' }}>
               {stepLabel}
             </p>
+            {retryCount > 0 && (
+              <p style={{ color: 'var(--secondary)', fontSize: '0.78rem', marginBottom: '1.35rem', opacity: 0.85 }}>
+                Retry attempt {retryCount} of 6
+              </p>
+            )}
             <div
               style={{
                 display: 'inline-flex',
@@ -325,7 +361,9 @@ function PaymentReturnContent() {
                 type="button"
                 onClick={() => {
                   setStatus('verifying');
-                  verifyPayment(0);
+                  setRetryCount(0);
+                  setStepLabel('Verifying encrypted gateway response...');
+                  setVerifyNonce((n) => n + 1);
                 }}
                 className="btn-primary"
                 style={{

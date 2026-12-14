@@ -70,21 +70,26 @@ export async function POST(request: Request) {
 
     const order = data.order;
     const orderStatus = order.order_status;
+    const paymentStatus = data.payment?.payment_status;
     const rawOrderId = order.order_id;
     const orderId = sanitizeOrderId(rawOrderId);
     const orderAmount = Number(order.order_amount);
-    const customerId = order.customer_details?.customer_id;
+    const customerId = data.customer_details?.customer_id || order.customer_details?.customer_id;
 
     if (!orderId) {
       return NextResponse.json({ error: 'Invalid order ID in webhook' }, { status: 400 });
     }
 
-    logger.info(`Authenticated Cashfree Webhook received for order ${orderId}, status: ${orderStatus}`);
+    const isPaid =
+      orderStatus === 'PAID' ||
+      (body.type === 'PAYMENT_SUCCESS_WEBHOOK' && paymentStatus === 'SUCCESS');
+
+    logger.info(`Authenticated Cashfree Webhook received for order ${orderId}, status: ${orderStatus || paymentStatus}`);
 
     // 5. Only fulfill if status is PAID
-    if (orderStatus === 'PAID') {
-      const dbOrder = await prisma.order.findUnique({
-        where: { id: orderId },
+    if (isPaid) {
+      const dbOrder = await prisma.order.findFirst({
+        where: { OR: [{ id: orderId }, { gatewayOrderId: orderId }] },
         include: { items: true },
       });
 
@@ -97,6 +102,11 @@ export async function POST(request: Request) {
       if (dbOrder.status === 'PAID' || dbOrder.status === 'FREE') {
         logger.info(`Webhook idempotency: order ${orderId} is already marked as ${dbOrder.status}`);
         return NextResponse.json({ status: 'already_fulfilled' });
+      }
+
+      if (order.order_currency && order.order_currency !== 'INR') {
+        logger.error(`CRITICAL: Webhook currency mismatch for order ${orderId}: ${order.order_currency}`);
+        return NextResponse.json({ error: 'Invalid order currency' }, { status: 400 });
       }
 
       // Security Check: Verify order amount match (prevent amount tampering)
@@ -116,7 +126,7 @@ export async function POST(request: Request) {
       // 6. Atomic Fulfillment in Database Transaction
       await prisma.$transaction(async (tx) => {
         await tx.order.update({
-          where: { id: orderId },
+          where: { id: dbOrder.id },
           data: { status: 'PAID' },
         });
 

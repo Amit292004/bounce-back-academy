@@ -6,11 +6,12 @@ import { logger } from '@/lib/logger';
 import { checkRateLimit } from '@/lib/rateLimit';
 import {
   isCashfreeConfigured,
-  getCashfreeBaseUrl,
   isSimulationAllowed,
-  isProductionEnvironment,
   generateSecureOrderId,
   validateCustomerDetails,
+  normalizeCustomerPhone,
+  roundCurrency,
+  createCashfreeGatewayOrder,
 } from '@/lib/paymentSecurity';
 
 export const dynamic = 'force-dynamic';
@@ -151,16 +152,15 @@ export async function POST(request: Request) {
       }
     }
 
-    discountAmount = Math.round(discountAmount * 100) / 100;
-    const finalAmount = Math.max(0, Math.round((subtotal - discountAmount) * 100) / 100);
+    discountAmount = roundCurrency(discountAmount);
+    const finalAmount = Math.max(0, roundCurrency(subtotal - discountAmount));
 
     // Generate cryptographically unguessable order ID
     const orderId = generateSecureOrderId('bba_ord');
 
     const customerName = (customerDetails?.name || user.name || 'Student').trim().slice(0, 100);
     const customerEmail = (customerDetails?.email || user.email).trim().toLowerCase();
-    const rawMobile = customerDetails?.mobile || user.mobile || '9999999999';
-    const customerPhone = rawMobile.replace(/[^\d]/g, '').slice(-10) || '9999999999';
+    const customerPhone = normalizeCustomerPhone(customerDetails?.mobile || user.mobile);
 
     // 9. Handle Free Checkout (finalAmount === 0, e.g. 100% coupon or ₹0 courses)
     if (finalAmount === 0) {
@@ -227,7 +227,27 @@ export async function POST(request: Request) {
 
     // 10. Handle Paid Checkout
     const hasCashfree = isCashfreeConfigured();
-    const isProduction = isProductionEnvironment();
+
+    if (hasCashfree && finalAmount < 1) {
+      return NextResponse.json(
+        {
+          error:
+            'Minimum payable amount for online payment is ₹1.00. Please adjust your cart or apply a 100% free coupon.',
+        },
+        { status: 400 }
+      );
+    }
+
+    if (!hasCashfree && !isSimulationAllowed()) {
+      // In production without keys, NEVER allow bypass!
+      return NextResponse.json(
+        {
+          error: 'Online payments are currently undergoing scheduled maintenance. Please contact academy support for enrollment.',
+          maintenance: true,
+        },
+        { status: 503 }
+      );
+    }
 
     // Create PENDING Order in Database before gateway handoff
     await prisma.order.create({
@@ -255,95 +275,54 @@ export async function POST(request: Request) {
     });
 
     if (hasCashfree) {
-      try {
-        const cashfreeBaseUrl = getCashfreeBaseUrl();
-        const appUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_BASE_URL || 'https://bouncebackacademy.vercel.app';
-        const returnUrl = `${appUrl}/payment/return?order_id={order_id}&mode=cart`;
+      const cfResult = await createCashfreeGatewayOrder({
+        request,
+        orderId,
+        amount: finalAmount,
+        customerId: userId,
+        customerName,
+        customerEmail,
+        customerPhone,
+        returnPath: '/payment/return?order_id={order_id}&mode=cart',
+        webhookPath: '/api/checkout/webhook',
+        orderNote: `Enrollment in ${coursesToBuy.length} Course${coursesToBuy.length > 1 ? 's' : ''}`,
+        orderTags: {
+          orderId,
+          userId,
+          itemCount: String(coursesToBuy.length),
+        },
+      });
 
-        const orderPayload = {
-          order_id: orderId,
-          order_amount: finalAmount,
-          order_currency: 'INR',
-          customer_details: {
-            customer_id: userId,
-            customer_name: customerName,
-            customer_email: customerEmail,
-            customer_phone: customerPhone,
+      if (cfResult.ok) {
+        await prisma.order.update({
+          where: { id: orderId },
+          data: {
+            paymentSessionId: cfResult.paymentSessionId,
+            gatewayOrderId: cfResult.orderId,
           },
-          order_meta: {
-            return_url: returnUrl,
-            notify_url: `${appUrl}/api/checkout/webhook`,
-          },
-          order_note: `Enrollment in ${coursesToBuy.length} Course${coursesToBuy.length > 1 ? 's' : ''}`,
-          order_tags: {
-            orderId,
-            userId,
-            itemCount: String(coursesToBuy.length),
-          },
-        };
-
-        const cfResponse = await fetch(`${cashfreeBaseUrl}/orders`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-client-id': process.env.CASHFREE_APP_ID!.trim(),
-            'x-client-secret': process.env.CASHFREE_SECRET_KEY!.trim(),
-            'x-api-version': '2023-08-01',
-          },
-          body: JSON.stringify(orderPayload),
         });
 
-        if (cfResponse.ok) {
-          const cfData = await cfResponse.json();
-
-          // Link gateway order ID and session ID to DB order
-          await prisma.order.update({
-            where: { id: orderId },
-            data: {
-              paymentSessionId: cfData.payment_session_id,
-              gatewayOrderId: cfData.order_id,
-            },
-          });
-
-          return NextResponse.json({
-            mode: 'cashfree',
-            orderId: cfData.order_id,
-            paymentSessionId: cfData.payment_session_id,
-            amount: finalAmount,
-            currency: 'INR',
-            environment: (process.env.CASHFREE_ENV || 'production').toLowerCase() === 'production' ? 'production' : 'sandbox',
-            courses: coursesToBuy.map((c) => ({ id: c.id, title: c.title, price: c.price })),
-          });
-        } else {
-          const cfError = await cfResponse.json();
-          logger.error('Cashfree order creation error:', cfError);
-          return NextResponse.json(
-            { error: 'Payment gateway rejected order creation. Please verify details or try again.' },
-            { status: 502 }
-          );
-        }
-      } catch (err) {
-        logger.error('Cashfree communication failure:', err);
-        return NextResponse.json(
-          { error: 'Unable to reach payment gateway. Please check your internet connection and try again.' },
-          { status: 503 }
-        );
+        return NextResponse.json({
+          mode: 'cashfree',
+          orderId: cfResult.orderId,
+          paymentSessionId: cfResult.paymentSessionId,
+          amount: cfResult.amount,
+          currency: 'INR',
+          environment: cfResult.environment,
+          courses: coursesToBuy.map((c) => ({ id: c.id, title: c.title, price: c.price })),
+        });
       }
+
+      logger.error('Cashfree order creation failed:', cfResult.gatewayError || cfResult.error);
+      await prisma.order.update({
+        where: { id: orderId },
+        data: { status: 'FAILED' },
+      }).catch(() => {});
+
+      return NextResponse.json({ error: cfResult.error }, { status: cfResult.status });
     }
 
-    // 11. Gateway Not Configured Safeguards
-    if (!isSimulationAllowed()) {
-      // In production without keys, NEVER allow bypass!
-      return NextResponse.json(
-        {
-          error: 'Online payments are currently undergoing scheduled maintenance. Please contact academy support for enrollment.',
-          maintenance: true,
-        },
-        { status: 503 }
-      );
-    }
-
-    // Local development fallback only
+    // 11. Local development fallback only
     return NextResponse.json({
       mode: 'simulated',
       orderId,

@@ -6,11 +6,11 @@ import { logger } from '@/lib/logger';
 import { checkRateLimit } from '@/lib/rateLimit';
 import {
   isCashfreeConfigured,
-  getCashfreeBaseUrl,
   isSimulationAllowed,
-  isProductionEnvironment,
   generateSecureOrderId,
-  sanitizeOrderId,
+  normalizeCustomerPhone,
+  roundCurrency,
+  createCashfreeGatewayOrder,
 } from '@/lib/paymentSecurity';
 
 export const dynamic = 'force-dynamic';
@@ -74,112 +74,88 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true, alreadyUnlocked: true, message: 'You have already unlocked this item!' });
     }
 
-    // 6. Free Item Checkout
-    if (premiumItem.price === 0) {
-      await prisma.purchase.upsert({
-        where: {
-          userId_premiumItemId: {
+    // 6. Fetch user details
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { name: true, email: true, mobile: true }
+    });
+
+    if (!user) {
+      return NextResponse.json({ error: 'User account not found.' }, { status: 404 });
+    }
+
+    const orderId = generateSecureOrderId('bba_sngl');
+    const itemPrice = roundCurrency(premiumItem.price);
+    const customerName = (user.name || 'Student').trim().slice(0, 100);
+    const customerEmail = (user.email || 'student@bouncebackacademy.com').trim().toLowerCase();
+    const customerPhone = normalizeCustomerPhone(user.mobile);
+
+    // 7. Free Item Checkout
+    if (itemPrice === 0) {
+      await prisma.$transaction(async (tx) => {
+        await tx.order.create({
+          data: {
+            id: orderId,
+            userId,
+            subtotal: 0,
+            discountAmount: 0,
+            totalAmount: 0,
+            status: 'FREE',
+            paymentGateway: 'free',
+            customerName,
+            customerEmail,
+            customerPhone,
+            items: {
+              create: [{
+                premiumItemId: premiumItem.id,
+                price: 0,
+                originalPrice: premiumItem.originalPrice,
+                title: premiumItem.title,
+              }],
+            },
+          },
+        });
+
+        await tx.purchase.upsert({
+          where: {
+            userId_premiumItemId: {
+              userId,
+              premiumItemId,
+            },
+          },
+          create: {
             userId,
             premiumItemId,
           },
-        },
-        create: {
-          userId,
-          premiumItemId,
-        },
-        update: {},
+          update: {},
+        });
+
+        await tx.cartItem.deleteMany({
+          where: { userId, premiumItemId },
+        });
       });
 
       return NextResponse.json({
         mode: 'free',
         success: true,
+        orderId,
         alreadyUnlocked: true,
         message: `Successfully enrolled in "${premiumItem.title}"!`,
         premiumItem,
       });
     }
 
-    // 7. Fetch user details for Cashfree customer_details
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { name: true, email: true, mobile: true }
-    });
-
+    // 8. Paid Checkout Guards
     const hasCashfreeKeys = isCashfreeConfigured();
-    const isProduction = isProductionEnvironment();
-    const orderId = generateSecureOrderId('bba_sngl');
 
-    if (hasCashfreeKeys) {
-      try {
-        const cashfreeBaseUrl = getCashfreeBaseUrl();
-        const appUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_BASE_URL || 'https://bouncebackacademy.vercel.app';
-        const returnUrl = `${appUrl}/payment/return?order_id={order_id}&premiumItemId=${premiumItemId}`;
-
-        const customerPhone = (user?.mobile || '9999999999').replace(/[^\d]/g, '').slice(-10) || '9999999999';
-
-        const orderPayload = {
-          order_id: orderId,
-          order_amount: premiumItem.price,
-          order_currency: 'INR',
-          customer_details: {
-            customer_id: userId,
-            customer_name: (user?.name || 'Student').trim().slice(0, 100),
-            customer_email: (user?.email || 'student@bouncebackacademy.com').trim().toLowerCase(),
-            customer_phone: customerPhone,
-          },
-          order_meta: {
-            return_url: returnUrl,
-            notify_url: `${appUrl}/api/premium/purchase/webhook`
-          },
-          order_note: premiumItem.title.slice(0, 100),
-          order_tags: {
-            premiumItemId,
-            userId
-          }
-        };
-
-        const cfResponse = await fetch(`${cashfreeBaseUrl}/orders`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-client-id': process.env.CASHFREE_APP_ID!.trim(),
-            'x-client-secret': process.env.CASHFREE_SECRET_KEY!.trim(),
-            'x-api-version': '2023-08-01'
-          },
-          body: JSON.stringify(orderPayload)
-        });
-
-        if (cfResponse.ok) {
-          const cfData = await cfResponse.json();
-
-          return NextResponse.json({
-            mode: 'cashfree',
-            paymentSessionId: cfData.payment_session_id,
-            orderId: cfData.order_id,
-            amount: premiumItem.price,
-            currency: 'INR',
-            environment: (process.env.CASHFREE_ENV || 'production').toLowerCase() === 'production' ? 'production' : 'sandbox',
-            premiumItem
-          });
-        } else {
-          const cfError = await cfResponse.json();
-          logger.error('Cashfree order creation failed:', cfError);
-          return NextResponse.json(
-            { error: 'Payment gateway rejected order creation. Please try again.' },
-            { status: 502 }
-          );
-        }
-      } catch (err) {
-        logger.error('Failed to communicate with Cashfree:', err);
-        return NextResponse.json(
-          { error: 'Payment service temporarily unreachable. Please try again shortly.' },
-          { status: 503 }
-        );
-      }
+    if (hasCashfreeKeys && itemPrice < 1) {
+      return NextResponse.json(
+        { error: 'Minimum payable amount for online payment is ₹1.00.' },
+        { status: 400 }
+      );
     }
 
-    // 8. Gateway Not Configured Safeguards
-    if (!isSimulationAllowed()) {
+    if (!hasCashfreeKeys && !isSimulationAllowed()) {
       return NextResponse.json(
         {
           error: 'Online payments are currently undergoing scheduled maintenance. Please contact academy support.',
@@ -189,11 +165,85 @@ export async function POST(request: Request) {
       );
     }
 
+    await prisma.order.create({
+      data: {
+        id: orderId,
+        userId,
+        subtotal: itemPrice,
+        discountAmount: 0,
+        totalAmount: itemPrice,
+        status: 'PENDING',
+        paymentGateway: hasCashfreeKeys ? 'cashfree' : 'simulated',
+        customerName,
+        customerEmail,
+        customerPhone,
+        items: {
+          create: [{
+            premiumItemId: premiumItem.id,
+            price: itemPrice,
+            originalPrice: premiumItem.originalPrice,
+            title: premiumItem.title,
+          }],
+        },
+      },
+    });
+
+    if (hasCashfreeKeys) {
+      const cfResult = await createCashfreeGatewayOrder({
+        request,
+        orderId,
+        amount: itemPrice,
+        customerId: userId,
+        customerName,
+        customerEmail,
+        customerPhone,
+        returnPath: `/payment/return?order_id={order_id}&premiumItemId=${encodeURIComponent(premiumItemId)}`,
+        webhookPath: '/api/premium/purchase/webhook',
+        orderNote: premiumItem.title,
+        orderTags: {
+          orderId,
+          premiumItemId,
+          userId,
+        },
+      });
+
+      if (cfResult.ok) {
+        await prisma.order.update({
+          where: { id: orderId },
+          data: {
+            paymentSessionId: cfResult.paymentSessionId,
+            gatewayOrderId: cfResult.orderId,
+          },
+        });
+
+        return NextResponse.json({
+          mode: 'cashfree',
+          paymentSessionId: cfResult.paymentSessionId,
+          orderId: cfResult.orderId,
+          amount: cfResult.amount,
+          currency: 'INR',
+          environment: cfResult.environment,
+          premiumItem
+        });
+      }
+
+      logger.error('Cashfree single purchase order creation failed:', cfResult.gatewayError || cfResult.error);
+      await prisma.order.update({
+        where: { id: orderId },
+        data: { status: 'FAILED' },
+      }).catch(() => {});
+
+      return NextResponse.json(
+        { error: cfResult.error },
+        { status: cfResult.status }
+      );
+    }
+
     // Default Fallback: Simulated Sandbox Mode (Allowed only in local dev)
     return NextResponse.json({
       mode: 'simulated',
       orderId,
-      amount: premiumItem.price,
+      amount: itemPrice,
       premiumItem
     });
   } catch (error) {
