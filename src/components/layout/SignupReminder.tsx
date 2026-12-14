@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, X } from 'lucide-react';
 import { fetchPublicBranding, fetchStudentMe } from '@/lib/clientCache';
 import styles from './SignupReminder.module.css';

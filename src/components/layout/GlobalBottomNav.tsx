@@ -3,7 +3,7 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { motion, MotionConfig, useReducedMotion } from 'framer-motion';
+import { motion, MotionConfig, useReducedMotion } from 'motion/react';
 import { Home, GraduationCap, BookOpen, Bot, UserCheck } from 'lucide-react';
 import styles from './GlobalBottomNav.module.css';
 import ClassSwitcherModal from './ClassSwitcherModal';

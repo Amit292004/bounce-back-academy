@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { handleDownload } from '@/lib/utils';
 import Link from 'next/link';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { FaDownload, FaArrowLeft, FaFilePdf } from 'react-icons/fa';
 
 // react-pdf requires browser APIs (Canvas, Worker) — must skip SSR

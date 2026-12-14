@@ -4,7 +4,7 @@ import { pdfjs, Document, Page } from 'react-pdf';
 import 'react-pdf/dist/Page/AnnotationLayer.css';
 import 'react-pdf/dist/Page/TextLayer.css';
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { FaChevronLeft, FaChevronRight, FaSearchPlus, FaSearchMinus, FaExclamationTriangle } from 'react-icons/fa';
 import { MdOutlineZoomOutMap } from 'react-icons/md';
 

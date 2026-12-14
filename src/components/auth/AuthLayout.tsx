@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowLeft, ArrowRight, BookOpen } from 'lucide-react';
 import { GrainGradient } from '@paper-design/shaders-react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion, useReducedMotion } from 'motion/react';
 import ThemeToggle from '@/components/ThemeToggle';
 import styles from './AuthLayout.module.css';
 
